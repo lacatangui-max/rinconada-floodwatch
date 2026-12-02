@@ -92,3 +92,9 @@ def test_add_and_list_actions(report_repo, user_repo, user_id):
 def test_action_needs_real_report(report_repo, user_id):
     with pytest.raises(sqlite3.IntegrityError):
         report_repo.add_action(999, user_id, "verified")
+
+def test_filter_by_date_to(report_repo, user_id):
+    make_report(report_repo, user_id, observed_at="2026-11-01 08:00")
+    make_report(report_repo, user_id, observed_at="2026-12-01 08:00")
+    results = report_repo.search(date_to="2026-11-30 23:59")
+    assert len(results) == 1
