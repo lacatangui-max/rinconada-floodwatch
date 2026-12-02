@@ -1,0 +1,60 @@
+"""Login state and account rules. No Flet imports here."""
+
+import logging
+import sqlite3
+
+from viewmodels.observable import Observable
+from viewmodels.security import hash_password, verify_password
+from viewmodels.validation import validate_registration
+
+logger = logging.getLogger(__name__)
+
+BAD_LOGIN = "Invalid username or password."
+DB_ERROR = "Something went wrong. Please try again."
+
+
+class AuthViewModel(Observable):
+    """Registers residents, logs users in and out, and holds the current user."""
+
+    def __init__(self, user_repo):
+        super().__init__()
+        self._users = user_repo
+        self.current_user = None
+
+    @property
+    def is_logged_in(self) -> bool:
+        return self.current_user is not None
+
+    def register(self, username, password) -> dict:
+        """Create a resident account. Returns {field: message}; empty means success."""
+        username = (username or "").strip()
+        try:
+            taken = self._users.username_exists(username)
+            errors = validate_registration(username, password, taken)
+            if errors:
+                return errors
+            salt, digest = hash_password(password)
+            self._users.add(username, digest, salt, "resident")
+        except sqlite3.Error:
+            logger.exception("Could not register user")
+            return {"_form": DB_ERROR}
+        return {}
+
+    def login(self, username, password) -> str | None:
+        """Return None on success, or a friendly error message."""
+        try:
+            user = self._users.get_by_username((username or "").strip())
+        except sqlite3.Error:
+            logger.exception("Could not look up user")
+            return DB_ERROR
+        if user is None or not verify_password(
+            password or "", user["salt"], user["password_hash"]
+        ):
+            return BAD_LOGIN
+        self.current_user = user
+        self.notify()
+        return None
+
+    def logout(self) -> None:
+        self.current_user = None
+        self.notify()
