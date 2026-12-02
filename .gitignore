@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project-specific
+*.db
+*.sqlite
+*.sqlite3
+.flet/
+.vscode/
+.idea/
+.DS_Store
