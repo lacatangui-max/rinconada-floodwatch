@@ -1,17 +1,17 @@
-# Changelog
-
-All notable changes to this project are documented here.
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-and the project uses [Semantic Versioning](https://semver.org/).
-
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Added
-- Data layer: SQLite schema, user and report repositories.
-- ViewModels for authentication, reports, validation and status workflow.
+- Data layer: SQLite schema, user, report and advisory repositories.
+- ViewModels for authentication, reports, advisories, user administration,
+  validation and the status workflow, with undo.
+- Screens: Login, Register, Home dashboard, Maps, Reports, Advisories,
+  Profile (with Change Password) and About.
+- Staff review workflow and official advisories by municipality.
 - Logging setup and shared constants.
+- 151 pytest tests, about 98% coverage of the logic layer, Ruff linting and a
+  GitHub Actions CI workflow.
 
-## [0.1.0] - 2026-12-03
-
-### Added
-- Walking skeleton with a packaged Windows build.
+### Changed
+- Dashboard and Profile moved out of `main.py` into their own view files.
