@@ -1,10 +1,12 @@
 [project]
 name = "rinconada-floodwatch"
-version = "0.1.0"
+version = "1.0.0"
 description = "Community-based flood reporting and information mapping app"
 requires-python = ">=3.12"
 dependencies = [
     "flet==0.86.5",
+    "flet-desktop==0.86.5",
+    "flet-cli==0.86.5",
     "flet-charts==0.86.5",
     "flet-map==0.86.5",
 ]
