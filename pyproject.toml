@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "flet==0.86.5",
     "flet-charts==0.86.5",
+    "flet-map==0.86.5",
 ]
 
 [tool.pytest.ini_options]
@@ -14,3 +15,16 @@ testpaths = ["tests"]
 
 [tool.flet.app]
 path = "src"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
+
+[tool.coverage.run]
+source = ["src/data", "src/viewmodels"]
+
+[tool.coverage.report]
+show_missing = true

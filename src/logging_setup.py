@@ -1,18 +1,22 @@
-"""Fixed lists used by forms, filters and the map."""
 
-MUNICIPALITIES = ["Iriga City", "Baao", "Bato", "Bula", "Buhi", "Nabua"]
-ALL_MUNICIPALITIES = "All municipalities"
+import logging
+from pathlib import Path
 
-WATER_LEVEL_LABELS = {
-    "ankle": "Ankle",
-    "knee": "Knee",
-    "waist": "Waist",
-    "above_waist": "Above waist",
-    "neck_plus": "Neck+",
-}
 
-# Fill with the real barangays of each municipality (from your team).
-BARANGAYS: dict[str, list[str]] = {name: [] for name in MUNICIPALITIES}
+def setup_logging():
+    log_dir = Path("logs")
+    log_dir.mkdir(parents=True, exist_ok=True)
 
-# Fill with (latitude, longitude) per barangay; credit the source in the README.
-BARANGAY_COORDINATES: dict[tuple[str, str], tuple[float, float]] = {}
+    log_file = log_dir / "floodwatch.log"
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        handlers=[
+            logging.FileHandler(log_file, encoding="utf-8"),
+            logging.StreamHandler(),
+        ],
+        force=True,
+    )
+
+    return log_file

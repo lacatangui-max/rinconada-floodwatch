@@ -42,3 +42,40 @@ class AdvisoryRepository:
             "UPDATE advisories SET is_active = 0 WHERE id = ?", (advisory_id,)
         )
         self._conn.commit()
+
+    def get(self, advisory_id: int):
+        """Return one advisory row, or None."""
+        return self._conn.execute(
+            "SELECT * FROM advisories WHERE id = ?", (advisory_id,)
+        ).fetchone()
+
+    def list_all(self):
+        """Return every advisory (active and hidden), newest first."""
+        return self._conn.execute(
+            "SELECT * FROM advisories ORDER BY id DESC"
+        ).fetchall()
+
+    def list_active_for(self, municipality: str):
+        """Return active advisories for a municipality or for all."""
+        return self._conn.execute(
+            "SELECT * FROM advisories WHERE is_active = 1 "
+            "AND municipality IN (?, ?) ORDER BY id DESC",
+            (municipality, ALL_MUNICIPALITIES),
+        ).fetchall()
+
+    def update(self, advisory_id: int, title, message, municipality) -> bool:
+        """Edit an advisory. Return True if a row was changed."""
+        cur = self._conn.execute(
+            "UPDATE advisories SET title = ?, message = ?, municipality = ? "
+            "WHERE id = ?",
+            (title, message, municipality, advisory_id),
+        )
+        self._conn.commit()
+        return cur.rowcount > 0
+
+    def activate(self, advisory_id: int) -> None:
+        """Make a hidden advisory visible again."""
+        self._conn.execute(
+            "UPDATE advisories SET is_active = 1 WHERE id = ?", (advisory_id,)
+        )
+        self._conn.commit()

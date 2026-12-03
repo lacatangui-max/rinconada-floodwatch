@@ -68,3 +68,12 @@ class UserRepository:
             "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND is_active = 1"
         ).fetchone()
         return row["n"]
+
+
+    def update_password(self, username: str, password_hash: str, salt: str) -> None:
+        """Update an existing user's password."""
+        self._conn.execute(
+            "UPDATE users SET password_hash = ?, salt = ? WHERE username = ?",
+            (password_hash, salt, username),
+        )
+        self._conn.commit()
