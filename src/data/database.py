@@ -8,13 +8,19 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     salt TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('resident', 'staff', 'admin'))
+    role TEXT NOT NULL CHECK (role IN ('resident', 'staff', 'admin')),
+    full_name TEXT NOT NULL DEFAULT '',
+    municipality TEXT NOT NULL DEFAULT '',
+    barangay TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS reports (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     location_name TEXT NOT NULL,
+    municipality TEXT NOT NULL DEFAULT '',
+    barangay TEXT NOT NULL DEFAULT '',
     latitude REAL NOT NULL,
     longitude REAL NOT NULL,
     observed_at TEXT NOT NULL,
@@ -32,6 +38,16 @@ CREATE TABLE IF NOT EXISTS verification_actions (
     reviewer_id INTEGER NOT NULL REFERENCES users(id),
     action TEXT NOT NULL,
     note TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS advisories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    municipality TEXT NOT NULL,
+    posted_by INTEGER NOT NULL REFERENCES users(id),
+    is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

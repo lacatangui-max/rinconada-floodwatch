@@ -1,12 +1,17 @@
 """Input validation. Returns friendly messages and never raises."""
 
+import re
 from datetime import datetime
 
-WATER_LEVELS = ["ankle", "knee", "waist", "chest", "above_head"]
+from constants import MUNICIPALITIES, WATER_LEVEL_LABELS
+
+WATER_LEVELS = list(WATER_LEVEL_LABELS)
 DATE_FORMAT = "%Y-%m-%d %H:%M"
 MIN_USERNAME_LENGTH = 3
 MIN_PASSWORD_LENGTH = 8
 MIN_DESCRIPTION_LENGTH = 10
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PHONE_PATTERN = re.compile(r"^(09|\+639)\d{9}$")
 
 
 def _check_coordinate(value, low, high, label):
@@ -21,7 +26,14 @@ def _check_coordinate(value, low, high, label):
 
 
 def validate_report(
-    location_name, latitude, longitude, water_level, description, observed_at
+    location_name,
+    latitude,
+    longitude,
+    water_level,
+    description,
+    observed_at,
+    municipality=None,
+    barangay=None,
 ) -> dict:
     """Return {field: message}. An empty dict means the report is valid."""
     errors = {}
@@ -44,9 +56,16 @@ def validate_report(
         )
 
     try:
-        datetime.strptime(observed_at, DATE_FORMAT)
+        observed = datetime.strptime(observed_at, DATE_FORMAT)
+        if observed > datetime.now():
+            errors["observed_at"] = "The observation time cannot be in the future."
     except (TypeError, ValueError):
         errors["observed_at"] = "Use the format YYYY-MM-DD HH:MM."
+
+    if municipality is not None and municipality not in MUNICIPALITIES:
+        errors["municipality"] = "Please choose a municipality."
+    if barangay is not None and not barangay.strip():
+        errors["barangay"] = "Please choose a barangay."
     return errors
 
 
@@ -58,9 +77,29 @@ def validate_registration(username, password, username_taken: bool) -> dict:
             f"Username must be at least {MIN_USERNAME_LENGTH} characters."
         )
     elif username_taken:
-        errors["username"] = "That username is already taken."
+        errors["username"] = "That email or phone number is already registered."
     if not password or len(password) < MIN_PASSWORD_LENGTH:
         errors["password"] = (
             f"Password must be at least {MIN_PASSWORD_LENGTH} characters."
         )
+    return errors
+
+
+def validate_contact(contact) -> dict:
+    """Check that the contact is an email or a Philippine mobile number."""
+    value = (contact or "").strip().replace(" ", "").replace("-", "")
+    if EMAIL_PATTERN.match(value) or PHONE_PATTERN.match(value):
+        return {}
+    return {"username": "Enter a valid email or phone number (09XXXXXXXXX)."}
+
+
+def validate_profile(full_name, municipality, barangay) -> dict:
+    """Check the extra fields collected when a resident registers."""
+    errors = {}
+    if not full_name or not full_name.strip():
+        errors["full_name"] = "Please enter your full name."
+    if municipality not in MUNICIPALITIES:
+        errors["municipality"] = "Please choose a municipality."
+    if not barangay or not barangay.strip():
+        errors["barangay"] = "Please choose a barangay."
     return errors

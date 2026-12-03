@@ -5,11 +5,16 @@ import sqlite3
 
 from viewmodels.observable import Observable
 from viewmodels.security import hash_password, verify_password
-from viewmodels.validation import validate_registration
+from viewmodels.validation import (
+    validate_contact,
+    validate_profile,
+    validate_registration,
+)
 
 logger = logging.getLogger(__name__)
 
-BAD_LOGIN = "Invalid username or password."
+BAD_LOGIN = "Invalid email/phone number or password."
+INACTIVE = "This account is deactivated. Contact an administrator."
 DB_ERROR = "Something went wrong. Please try again."
 
 
@@ -25,16 +30,25 @@ class AuthViewModel(Observable):
     def is_logged_in(self) -> bool:
         return self.current_user is not None
 
-    def register(self, username, password) -> dict:
-        """Create a resident account. Returns {field: message}; empty means success."""
+    def register(self, username, password, profile=None) -> dict:
+        """Create a resident account. Returns {field: message}; empty means success.
+
+        username is the email or phone number. profile is an optional dict with
+        full_name, municipality and barangay. When it is given, the contact
+        format and the profile fields are checked as well.
+        """
         username = (username or "").strip()
         try:
             taken = self._users.username_exists(username)
             errors = validate_registration(username, password, taken)
+            if profile is not None:
+                extra = {**validate_contact(username), **validate_profile(**profile)}
+                for field, message in extra.items():
+                    errors.setdefault(field, message)
             if errors:
                 return errors
             salt, digest = hash_password(password)
-            self._users.add(username, digest, salt, "resident")
+            self._users.add(username, digest, salt, "resident", **(profile or {}))
         except sqlite3.Error:
             logger.exception("Could not register user")
             return {"_form": DB_ERROR}
@@ -51,6 +65,8 @@ class AuthViewModel(Observable):
             password or "", user["salt"], user["password_hash"]
         ):
             return BAD_LOGIN
+        if not user["is_active"]:
+            return INACTIVE
         self.current_user = user
         self.notify()
         return None

@@ -1,27 +1,18 @@
-"""Logging setup: writes errors to a file in the user data folder."""
+"""Fixed lists used by forms, filters and the map."""
 
-import logging
-import os
-from pathlib import Path
+MUNICIPALITIES = ["Iriga City", "Baao", "Bato", "Bula", "Buhi", "Nabua"]
+ALL_MUNICIPALITIES = "All municipalities"
 
+WATER_LEVEL_LABELS = {
+    "ankle": "Ankle",
+    "knee": "Knee",
+    "waist": "Waist",
+    "above_waist": "Above waist",
+    "neck_plus": "Neck+",
+}
 
-def get_log_dir() -> Path:
-    """Return the folder where the log file lives, creating it if needed."""
-    base = os.getenv("FLET_APP_STORAGE_DATA")
-    if base:
-        folder = Path(base)
-    else:
-        folder = Path(os.getenv("APPDATA", str(Path.home()))) / "RinconadaFloodWatch"
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
+# Fill with the real barangays of each municipality (from your team).
+BARANGAYS: dict[str, list[str]] = {name: [] for name in MUNICIPALITIES}
 
-
-def setup_logging() -> Path:
-    """Configure file logging and return the log file path."""
-    log_file = get_log_dir() / "floodwatch.log"
-    logging.basicConfig(
-        filename=log_file,
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
-    return log_file
+# Fill with (latitude, longitude) per barangay; credit the source in the README.
+BARANGAY_COORDINATES: dict[tuple[str, str], tuple[float, float]] = {}
