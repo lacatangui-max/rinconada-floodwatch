@@ -71,6 +71,50 @@ class AuthViewModel(Observable):
         self.notify()
         return None
 
+    def change_password(
+        self,
+        current_password,
+        new_password,
+        confirm_password,
+    ) -> str | None:
+        """Change the logged-in user's password."""
+        if self.current_user is None:
+            return "You must be logged in to change your password."
+
+        if not verify_password(
+            current_password or "",
+            self.current_user["salt"],
+            self.current_user["password_hash"],
+        ):
+            return "Your current password is incorrect."
+
+        if not new_password or len(new_password) < 8:
+            return "Your new password must be at least 8 characters."
+
+        if new_password != confirm_password:
+            return "The new passwords do not match."
+
+        try:
+            salt, digest = hash_password(new_password)
+
+            self._users.update_password(
+                self.current_user["username"],
+                digest,
+                salt,
+            )
+
+            self.current_user = self._users.get_by_username(
+                self.current_user["username"]
+            )
+
+        except sqlite3.Error:
+            logger.exception("Could not change password")
+            return DB_ERROR
+
+        self.notify()
+        return None
+
+
     def logout(self) -> None:
         self.current_user = None
         self.notify()
