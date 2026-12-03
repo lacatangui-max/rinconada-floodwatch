@@ -87,7 +87,6 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
         label="Search reports",
         hint_text="Search by location or description",
         prefix_icon=ft.Icons.SEARCH,
-        expand=True,
     )
 
     status_filter = ft.Dropdown(
@@ -476,9 +475,10 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
                         weight=ft.FontWeight.BOLD,
                     ),
                     search_field,
-                    ft.Row(
-                        [status_filter, water_filter],
+                    ft.ResponsiveRow(
+                        [half(status_filter), half(water_filter)],
                         spacing=10,
+                        run_spacing=10,
                     ),
                     ft.Row(
                         [
