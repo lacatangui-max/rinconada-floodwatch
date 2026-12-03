@@ -20,7 +20,6 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
     location_field = ft.TextField(
         label="Location name",
         hint_text="Example: Near the public market",
-        expand=True,
     )
 
     municipality_field = ft.Dropdown(
@@ -34,13 +33,13 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
             if user["municipality"] in MUNICIPALITIES
             else None
         ),
-        expand=True,
+         col={"xs": 12, "sm": 6},
     )
 
     barangay_field = ft.TextField(
         label="Barangay",
         value=user["barangay"] or "",
-        expand=True,
+        col={"xs": 12, "sm": 6},
     )
 
     latitude_field = ft.TextField(
@@ -63,7 +62,6 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
             ft.DropdownOption(key=key, text=label)
             for key, label in WATER_LEVEL_LABELS.items()
         ],
-        expand=True,
     )
 
     observed_at_field = ft.TextField(
@@ -89,7 +87,6 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
         label="Search reports",
         hint_text="Search by location or description",
         prefix_icon=ft.Icons.SEARCH,
-        expand=True,
     )
 
     status_filter = ft.Dropdown(
@@ -419,6 +416,16 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
 
     # ----- Build screen -----
 
+    def half(control):
+        """Half the row on wide screens, full row on phones."""
+        control.expand = True
+        return ft.Container(
+            content=ft.Row([control]),
+            col={"xs": 12, "sm": 6},
+        )
+
+    water_level_field.expand = True
+
     form_card = ft.Card(
         content=ft.Container(
             content=ft.Column(
@@ -429,15 +436,17 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
                         weight=ft.FontWeight.BOLD,
                     ),
                     location_field,
-                    ft.Row(
-                        [municipality_field, barangay_field],
+                    ft.ResponsiveRow(
+                        [half(municipality_field), half(barangay_field)],
                         spacing=10,
+                        run_spacing=10,
                     ),
-                    ft.Row(
-                        [latitude_field, longitude_field],
+                    ft.ResponsiveRow(
+                        [half(latitude_field), half(longitude_field)],
                         spacing=10,
+                        run_spacing=10,
                     ),
-                    water_level_field,
+                    ft.Row([water_level_field]),
                     observed_at_field,
                     description_field,
                     form_message,
@@ -450,6 +459,7 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
                     ),
                 ],
                 spacing=12,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             ),
             padding=18,
         )
@@ -465,9 +475,10 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
                         weight=ft.FontWeight.BOLD,
                     ),
                     search_field,
-                    ft.Row(
-                        [status_filter, water_filter],
+                    ft.ResponsiveRow(
+                        [half(status_filter), half(water_filter)],
                         spacing=10,
+                        run_spacing=10,
                     ),
                     ft.Row(
                         [
