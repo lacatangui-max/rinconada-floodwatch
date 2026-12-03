@@ -10,7 +10,15 @@ from viewmodels.workflow import allowed_next, can_transition
 logger = logging.getLogger(__name__)
 
 STAFF_ROLES = ("staff", "admin")
-FILTER_KEYS = ("text", "status", "water_level", "date_from", "date_to")
+FILTER_KEYS = (
+    "text",
+    "status",
+    "water_level",
+    "date_from",
+    "date_to",
+    "municipality",
+    "barangay",
+)
 LOGIN_MESSAGE = "Please log in first."
 SAVE_ERROR = "Something went wrong while saving. Please try again."
 STAFF_ONLY = "Only authorized staff can review reports."
@@ -82,6 +90,10 @@ class ReportViewModel(Observable):
         report = self._repo.get(report_id)
         return allowed_next(report["status"]) if report else []
 
+    def history(self, report_id):
+        """Review history of a report, oldest first."""
+        return self._repo.list_actions(report_id)
+
     # ----- filters -----
 
     def set_filter(self, **changes) -> None:
@@ -105,13 +117,22 @@ class ReportViewModel(Observable):
         description,
         observed_at,
         photo_path=None,
+        municipality=None,
+        barangay=None,
     ) -> dict:
         """Save a new report. Returns {field: message}; empty means success."""
         user = self._auth.current_user
         if user is None:
             return {"_form": LOGIN_MESSAGE}
         errors = validate_report(
-            location_name, latitude, longitude, water_level, description, observed_at
+            location_name,
+            latitude,
+            longitude,
+            water_level,
+            description,
+            observed_at,
+            municipality,
+            barangay,
         )
         if errors:
             return errors
@@ -125,6 +146,8 @@ class ReportViewModel(Observable):
                 water_level,
                 description.strip(),
                 photo_path,
+                municipality or "",
+                barangay or "",
             )
         except sqlite3.Error:
             logger.exception("Could not save report")
@@ -142,6 +165,8 @@ class ReportViewModel(Observable):
         description,
         observed_at,
         photo_path=None,
+        municipality=None,
+        barangay=None,
     ) -> dict:
         """Change a report. Owners and staff may edit."""
         report = self._repo.get(report_id)
@@ -150,7 +175,14 @@ class ReportViewModel(Observable):
         if not self._can_modify(report):
             return {"_form": "You can only edit your own reports."}
         errors = validate_report(
-            location_name, latitude, longitude, water_level, description, observed_at
+            location_name,
+            latitude,
+            longitude,
+            water_level,
+            description,
+            observed_at,
+            municipality,
+            barangay,
         )
         if errors:
             return errors
@@ -164,6 +196,8 @@ class ReportViewModel(Observable):
                 water_level,
                 description.strip(),
                 photo_path,
+                municipality or "",
+                barangay or "",
             )
         except sqlite3.Error:
             logger.exception("Could not update report")

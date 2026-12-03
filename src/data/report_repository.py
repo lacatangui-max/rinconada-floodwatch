@@ -19,12 +19,15 @@ class ReportRepository:
         water_level,
         description,
         photo_path=None,
+        municipality="",
+        barangay="",
     ) -> int:
         """Insert a report and return the new id."""
         cur = self._conn.execute(
             "INSERT INTO reports (user_id, location_name, latitude, longitude, "
-            "observed_at, water_level, description, photo_path) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "observed_at, water_level, description, photo_path, "
+            "municipality, barangay) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 user_id,
                 location_name,
@@ -34,6 +37,8 @@ class ReportRepository:
                 water_level,
                 description,
                 photo_path,
+                municipality,
+                barangay,
             ),
         )
         self._conn.commit()
@@ -52,6 +57,8 @@ class ReportRepository:
         water_level=None,
         date_from=None,
         date_to=None,
+        municipality=None,
+        barangay=None,
     ):
         """Return non-deleted reports that match every filter given."""
         sql = "SELECT * FROM reports WHERE is_deleted = 0"
@@ -72,6 +79,12 @@ class ReportRepository:
         if date_to:
             sql += " AND observed_at <= ?"
             params.append(date_to)
+        if municipality:
+            sql += " AND municipality = ?"
+            params.append(municipality)
+        if barangay:
+            sql += " AND barangay = ?"
+            params.append(barangay)
         sql += " ORDER BY observed_at DESC"
         return self._conn.execute(sql, params).fetchall()
 
@@ -85,12 +98,14 @@ class ReportRepository:
         water_level,
         description,
         photo_path=None,
+        municipality="",
+        barangay="",
     ) -> None:
         """Replace the editable fields of a report."""
         self._conn.execute(
             "UPDATE reports SET location_name = ?, latitude = ?, longitude = ?, "
-            "observed_at = ?, water_level = ?, description = ?, photo_path = ? "
-            "WHERE id = ?",
+            "observed_at = ?, water_level = ?, description = ?, photo_path = ?, "
+            "municipality = ?, barangay = ? WHERE id = ?",
             (
                 location_name,
                 latitude,
@@ -99,6 +114,8 @@ class ReportRepository:
                 water_level,
                 description,
                 photo_path,
+                municipality,
+                barangay,
                 report_id,
             ),
         )

@@ -9,12 +9,21 @@ class UserRepository:
     def __init__(self, conn: sqlite3.Connection):
         self._conn = conn
 
-    def add(self, username, password_hash, salt, role="resident") -> int:
+    def add(
+        self,
+        username,
+        password_hash,
+        salt,
+        role="resident",
+        full_name="",
+        municipality="",
+        barangay="",
+    ) -> int:
         """Insert a user and return the new id."""
         cur = self._conn.execute(
-            "INSERT INTO users (username, password_hash, salt, role) "
-            "VALUES (?, ?, ?, ?)",
-            (username, password_hash, salt, role),
+            "INSERT INTO users (username, password_hash, salt, role, "
+            "full_name, municipality, barangay) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (username, password_hash, salt, role, full_name, municipality, barangay),
         )
         self._conn.commit()
         return cur.lastrowid
@@ -26,7 +35,7 @@ class UserRepository:
         ).fetchone()
 
     def get_by_username(self, username: str):
-        """Return one user row by username, or None."""
+        """Return one user row by username (email or phone), or None."""
         return self._conn.execute(
             "SELECT * FROM users WHERE username = ?", (username,)
         ).fetchone()
@@ -40,3 +49,22 @@ class UserRepository:
         return self._conn.execute(
             "SELECT * FROM users ORDER BY username"
         ).fetchall()
+
+    def set_role(self, user_id: int, role: str) -> None:
+        """Change a user's role."""
+        self._conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+        self._conn.commit()
+
+    def set_active(self, user_id: int, active: bool) -> None:
+        """Activate or deactivate an account."""
+        self._conn.execute(
+            "UPDATE users SET is_active = ? WHERE id = ?", (1 if active else 0, user_id)
+        )
+        self._conn.commit()
+
+    def count_active_admins(self) -> int:
+        """Return how many active administrators exist."""
+        row = self._conn.execute(
+            "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND is_active = 1"
+        ).fetchone()
+        return row["n"]
