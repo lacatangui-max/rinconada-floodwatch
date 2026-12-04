@@ -19,6 +19,14 @@ FONTS = {
     BODY_FONT: "fonts/AoboshiOne-Regular.ttf",
 }
 
+SERIF_FONT = "Arapey"  # greeting text and card body text
+FONTS = {
+    LOGO_FONT: "fonts/IrishGrover-Regular.ttf",
+    HEADING_FONT: "fonts/Angkor-Regular.ttf",
+    BODY_FONT: "fonts/AoboshiOne-Regular.ttf",
+    SERIF_FONT: "fonts/Arapey-Regular.ttf",
+}
+
 # Colors (approximate, from the Figma designs)
 BLUE_TOP = "#B4C3F5"
 NAV_BG = "#D7DFF8"

@@ -18,6 +18,7 @@ from viewmodels.report_viewmodel import ReportViewModel
 from views.about_view import build_about_view  # ABOUT
 from views.advisories_view import build_advisories_view
 from views.dashboard_view import build_dashboard_view
+from views.greeting_view import build_greeting_view
 from views.login_view import build_login_view
 from views.maps_view import build_maps_view
 from views.profile_view import build_profile_view
@@ -47,9 +48,6 @@ def main(page: ft.Page):
         APP_VERSION,
         log_file,
     )
-
-    # Apply the shared look and feel
-    page.theme = build_theme()
 
     # 2. Initialize database and ViewModels
     db_path = get_db_path()
@@ -81,6 +79,7 @@ def main(page: ft.Page):
 
     # 3. Page settings
     page.title = APP_NAME
+    page.theme = build_theme()
     page.theme_mode = ft.ThemeMode.LIGHT
     page.padding = 0
     page.fonts = FONTS
@@ -90,20 +89,21 @@ def main(page: ft.Page):
         "about": False,  # ABOUT
         "advisories": False,
         "wide": None,  # layout last drawn: True = rail, False = bottom bar
+        "in_app": False,  # True only while the main tabs are on screen    
     }
 
-    # 4. Registration placeholder
+    # 4. Registration screen
     def show_register():
+        state["in_app"] = False
         page.navigation_bar = None
         page.clean()
-
-        register_view = build_register_view(
-            auth_vm,
-            on_done=registered,
-            on_back=lambda e: show_login(),
+        page.add(
+            build_register_view(
+                auth_vm,
+                on_done=registered,
+                on_back=lambda e: show_login(),
+            )
         )
-
-        page.add(register_view)
         page.update()
 
     def registered():
@@ -190,6 +190,7 @@ def main(page: ft.Page):
         page.clean()
         wide = is_wide()
         state["wide"] = wide
+        state["in_app"] = True
 
         body = ft.Container(
             content=tab_content(state["tab"]),
@@ -236,44 +237,55 @@ def main(page: ft.Page):
 
         page.update()
 
-    # 11b. Splash screen (shown once, when the app starts)
+    # 12. Greeting screen (shown after every sign-in)
+    def first_name() -> str:
+        user = auth_vm.current_user
+        try:
+            full = user["full_name"]
+        except (KeyError, IndexError, TypeError):
+            full = getattr(user, "full_name", "")
+        parts = (full or "").split()
+        return parts[0] if parts else "there"
+
+    def show_greeting():
+        state["in_app"] = False
+        page.navigation_bar = None
+        page.clean()
+        page.add(build_greeting_view(first_name(), on_start=render_app))
+        page.update()
+
+    # 13. Splash screen (shown once, when the app starts)
     def show_splash():
+        state["in_app"] = False
         page.navigation_bar = None
         page.clean()
         page.add(build_splash_view(on_start=show_login))
         page.update()
 
-    # 12. Login screen
+    # 14. Login screen: a successful sign-in goes to the greeting
     def show_login():
+        state["in_app"] = False
         page.navigation_bar = None
         page.clean()
-
-        login_view = build_login_view(
-            auth_vm,
-            render_app,
-            show_register,
-        )
-
         page.add(
-            ft.Container(
-                content=login_view,
-                padding=24,
-                expand=True,
+            build_login_view(
+                auth_vm,
+                show_greeting,
+                show_register,
             )
         )
-
         page.update()
 
-    # 13. Handle window resizing
+    # 15. Handle window resizing
     def on_resize(e):
-        # Redraw only when the layout changes (crossing the breakpoint), so a
-        # half-filled form is not wiped on every pixel of resizing.
-        if auth_vm.is_logged_in and is_wide() != state["wide"]:
+        # Redraw only while the main tabs are showing, and only when the
+        # layout changes, so greeting, login and half-filled forms stay put.
+        if state["in_app"] and is_wide() != state["wide"]:
             render_app()
 
     page.on_resize = on_resize
 
-    # 14. Start application
+    # 16. Start application
     show_splash()
 
 
