@@ -9,6 +9,16 @@ SPACING = 16
 RADIUS_CARD = 24
 RADIUS_PILL = 30
 
+# Fonts (files live in src/assets/fonts/)
+LOGO_FONT = "IrishGrover"  # logo and splash button
+HEADING_FONT = "Angkor"  # headings and main buttons
+BODY_FONT = "AoboshiOne"  # labels, inputs, small text
+FONTS = {
+    LOGO_FONT: "fonts/IrishGrover-Regular.ttf",
+    HEADING_FONT: "fonts/Angkor-Regular.ttf",
+    BODY_FONT: "fonts/AoboshiOne-Regular.ttf",
+}
+
 # Colors (approximate, from the Figma designs)
 BLUE_TOP = "#B4C3F5"
 NAV_BG = "#D7DFF8"
@@ -30,6 +40,8 @@ CHIP_VERIFIED = "#B4D3AE"
 CHIP_LEVEL = "#F4CDCD"
 CHIP_LEVEL_TEXT = "#B0504E"
 
+LINK_BLUE = "#1F1FC8"
+
 
 def build_theme() -> ft.Theme:
     """Return the app-wide Flet theme."""
@@ -42,4 +54,13 @@ def page_gradient() -> ft.LinearGradient:
         begin=ft.Alignment(0, -1),
         end=ft.Alignment(0, 0.2),
         colors=[BLUE_TOP, "#FFFFFF"],
+    )
+
+def splash_gradient() -> ft.LinearGradient:
+    """White at the top, fading to periwinkle at the bottom right."""
+    return ft.LinearGradient(
+        begin=ft.Alignment(-1, -1),
+        end=ft.Alignment(1, 1),
+        colors=["#FFFFFF", "#FFFFFF", "#9DB0F5"],
+        stops=[0.0, 0.35, 1.0],
     )
