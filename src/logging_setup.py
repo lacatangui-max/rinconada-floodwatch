@@ -1,13 +1,12 @@
 
 import logging
-from pathlib import Path
+
+from data.data_folder import get_data_dir
 
 
 def setup_logging():
-    log_dir = Path("logs")
-    log_dir.mkdir(parents=True, exist_ok=True)
-
-    log_file = log_dir / "floodwatch.log"
+    """Configure application logging in the user data folder."""
+    log_file = get_data_dir() / "floodwatch.log"
 
     logging.basicConfig(
         level=logging.INFO,

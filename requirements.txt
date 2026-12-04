@@ -5,3 +5,4 @@ flet-charts==0.86.5
 pytest
 pytest-cov
 ruff
+flet-map==0.86.5
