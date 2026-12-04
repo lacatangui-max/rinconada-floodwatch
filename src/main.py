@@ -11,7 +11,7 @@ from data.database import connect, init_db
 from data.report_repository import ReportRepository
 from data.user_repository import UserRepository
 from logging_setup import setup_logging
-from theme import build_theme
+from theme import BREAKPOINT, MAX_CONTENT_WIDTH, build_theme
 from viewmodels.advisory_viewmodel import AdvisoryViewModel
 from viewmodels.auth_viewmodel import AuthViewModel
 from viewmodels.report_viewmodel import ReportViewModel
@@ -77,12 +77,17 @@ def main(page: ft.Page):
     report_repo = ReportRepository(conn)
     report_vm = ReportViewModel(report_repo, auth_vm)
     advisory_vm = AdvisoryViewModel(AdvisoryRepository(conn), auth_vm)
-    
+
     # 3. Page settings
     page.title = APP_NAME
     page.theme_mode = ft.ThemeMode.LIGHT
 
-    state = {"tab": 0, "about": False, "advisories": False}  # ABOUT
+    state = {
+        "tab": 0,
+        "about": False,  # ABOUT
+        "advisories": False,
+        "wide": None,  # layout last drawn: True = rail, False = bottom bar
+    }
 
     # 4. Registration placeholder
     def show_register():
@@ -120,8 +125,7 @@ def main(page: ft.Page):
         logger.info("User logged out.")
         show_login()
 
-
-    # 7b. About screen open/close  # ABOUT
+    # 6. About screen open/close  # ABOUT
     def open_about(e):
         state["about"] = True
         render_app()
@@ -130,6 +134,7 @@ def main(page: ft.Page):
         state["about"] = False
         render_app()
 
+    # 7. Advisories screen open/close
     def open_advisories(e):
         state["advisories"] = True
         render_app()
@@ -165,7 +170,7 @@ def main(page: ft.Page):
                 return build_about_view(close_about)
             return build_profile_view(page, auth_vm, open_about, log_out)
 
-    # 9. Navigation handler
+    # 9. Navigation handler (shared by the bottom bar and the side rail)
     def on_tab_change(e):
         selected_index = int(e.control.selected_index)
 
@@ -175,35 +180,66 @@ def main(page: ft.Page):
             state["advisories"] = False
             render_app()
 
-    # 10. Render main application
+    # 10. Responsive helper
+    def is_wide() -> bool:
+        """True when the window is wide enough for the side rail."""
+        return (page.width or 0) >= BREAKPOINT
+
+    # 11. Render main application
     def render_app():
         if not auth_vm.is_logged_in:
             return
 
         page.clean()
+        wide = is_wide()
+        state["wide"] = wide
 
-        content = ft.Container(
+        body = ft.Container(
             content=tab_content(state["tab"]),
-            expand=True,
             padding=20,
+            width=MAX_CONTENT_WIDTH if wide else None,
+            expand=not wide,
         )
 
-        page.navigation_bar = ft.NavigationBar(
-            selected_index=state["tab"],
-            destinations=[
-                ft.NavigationBarDestination(
-                    icon=icon,
-                    label=label,
+        if wide:
+            # Desktop: side rail on the left, content centered in a column
+            page.navigation_bar = None
+            rail = ft.NavigationRail(
+                selected_index=state["tab"],
+                label_type=ft.NavigationRailLabelType.ALL,
+                destinations=[
+                    ft.NavigationRailDestination(icon=icon, label=label)
+                    for label, icon in TABS
+                ],
+                on_change=on_tab_change,
+            )
+            centered = ft.Row(
+                controls=[body],
+                alignment=ft.MainAxisAlignment.CENTER,
+                vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+                expand=True,
+            )
+            page.add(
+                ft.Row(
+                    controls=[rail, ft.VerticalDivider(width=1), centered],
+                    expand=True,
                 )
-                for label, icon in TABS
-            ],
-            on_change=on_tab_change,
-        )
+            )
+        else:
+            # Phone: bottom navigation bar, content fills the width
+            page.navigation_bar = ft.NavigationBar(
+                selected_index=state["tab"],
+                destinations=[
+                    ft.NavigationBarDestination(icon=icon, label=label)
+                    for label, icon in TABS
+                ],
+                on_change=on_tab_change,
+            )
+            page.add(body)
 
-        page.add(content)
         page.update()
 
-    # 11. Login screen
+    # 12. Login screen
     def show_login():
         page.navigation_bar = None
         page.clean()
@@ -224,14 +260,16 @@ def main(page: ft.Page):
 
         page.update()
 
-    # 12. Handle window resizing
+    # 13. Handle window resizing
     def on_resize(e):
-        if auth_vm.is_logged_in:
+        # Redraw only when the layout changes (crossing the breakpoint), so a
+        # half-filled form is not wiped on every pixel of resizing.
+        if auth_vm.is_logged_in and is_wide() != state["wide"]:
             render_app()
 
     page.on_resize = on_resize
 
-    # 13. Start application
+    # 14. Start application
     show_login()
 
 
