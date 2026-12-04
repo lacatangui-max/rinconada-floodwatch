@@ -7,44 +7,26 @@ import flet as ft
 from theme import (
     BODY_FONT,
     HEADING_FONT,
-    INPUT_AUTH,
     LINK_BLUE,
     LOGO_BLUE,
     RADIUS_PILL,
     TILE_BG,
-    page_gradient,
 )
-from views.components import build_logo
+from views.components import (
+    auth_field,
+    auth_label,
+    build_auth_page,
+    build_logo,
+)
 
 logger = logging.getLogger(__name__)
-
-
-def _label(value: str) -> ft.Text:
-    """A field label in the body font."""
-    return ft.Text(value, font_family=BODY_FONT, size=15, color=ft.Colors.BLACK)
-
-
-def _field(hint: str, password: bool = False) -> ft.TextField:
-    """Build a rounded input field in the style of the design."""
-    return ft.TextField(
-        hint_text=hint,
-        hint_style=ft.TextStyle(font_family=BODY_FONT),
-        text_style=ft.TextStyle(font_family=BODY_FONT),
-        password=password,
-        can_reveal_password=password,
-        filled=True,
-        bgcolor=INPUT_AUTH,
-        border_radius=RADIUS_PILL,
-        border_color=ft.Colors.TRANSPARENT,
-        content_padding=16,
-    )
 
 
 def build_login_view(auth_vm, on_success, on_register) -> ft.Control:
     """Return the login screen. on_success and on_register switch screens."""
 
-    contact = _field("Email or phone number")
-    password = _field("Password", password=True)
+    contact = auth_field("Email or phone number")
+    password = auth_field("Password", password=True)
     message = ft.Text(
         "",
         font_family=BODY_FONT,
@@ -85,9 +67,9 @@ def build_login_view(auth_vm, on_success, on_register) -> ft.Control:
                 color=ft.Colors.BLACK54,
                 text_align=ft.TextAlign.CENTER,
             ),
-            _label("Email address / phone number :"),
+            auth_label("Email address / phone number :"),
             contact,
-            _label("Password :"),
+            auth_label("Password :"),
             password,
             message,
             ft.Row(
@@ -100,9 +82,7 @@ def build_login_view(auth_vm, on_success, on_register) -> ft.Control:
                             color=LOGO_BLUE,
                             shape=ft.RoundedRectangleBorder(radius=RADIUS_PILL),
                             padding=ft.Padding.symmetric(horizontal=48, vertical=16),
-                            text_style=ft.TextStyle(
-                                font_family=HEADING_FONT, size=20
-                            ),
+                            text_style=ft.TextStyle(font_family=HEADING_FONT, size=20),
                         ),
                     ),
                     busy,
@@ -121,9 +101,7 @@ def build_login_view(auth_vm, on_success, on_register) -> ft.Control:
                         on_click=lambda e: on_register(),
                         style=ft.ButtonStyle(
                             color=LINK_BLUE,
-                            text_style=ft.TextStyle(
-                                font_family=BODY_FONT, size=14
-                            ),
+                            text_style=ft.TextStyle(font_family=BODY_FONT, size=14),
                         ),
                     ),
                 ],
@@ -135,24 +113,4 @@ def build_login_view(auth_vm, on_success, on_register) -> ft.Control:
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
-    # ResponsiveRow: full width on a phone, a narrower column on a desktop.
-    return ft.Container(
-        expand=True,
-        gradient=page_gradient(),
-        padding=24,
-        content=ft.Column(
-            controls=[
-                ft.ResponsiveRow(
-                    controls=[
-                        ft.Container(
-                            content=form,
-                            col={"xs": 12, "sm": 10, "md": 6, "lg": 4},
-                        )
-                    ],
-                    alignment=ft.MainAxisAlignment.CENTER,
-                )
-            ],
-            scroll=ft.ScrollMode.AUTO,
-            expand=True,
-        ),
-    )
+    return build_auth_page(form)

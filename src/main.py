@@ -11,7 +11,7 @@ from data.database import connect, init_db
 from data.report_repository import ReportRepository
 from data.user_repository import UserRepository
 from logging_setup import setup_logging
-from theme import BREAKPOINT, MAX_CONTENT_WIDTH, build_theme
+from theme import BREAKPOINT, FONTS, MAX_CONTENT_WIDTH, build_theme
 from viewmodels.advisory_viewmodel import AdvisoryViewModel
 from viewmodels.auth_viewmodel import AuthViewModel
 from viewmodels.report_viewmodel import ReportViewModel
@@ -23,6 +23,7 @@ from views.maps_view import build_maps_view
 from views.profile_view import build_profile_view
 from views.register_view import build_register_view
 from views.reports_view import build_reports_view
+from views.splash_view import build_splash_view
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,8 @@ def main(page: ft.Page):
     # 3. Page settings
     page.title = APP_NAME
     page.theme_mode = ft.ThemeMode.LIGHT
+    page.padding = 0
+    page.fonts = FONTS
 
     state = {
         "tab": 0,
@@ -100,13 +103,7 @@ def main(page: ft.Page):
             on_back=lambda e: show_login(),
         )
 
-        page.add(
-            ft.Container(
-                content=register_view,
-                padding=24,
-                expand=True,
-            )
-        )
+        page.add(register_view)
         page.update()
 
     def registered():
@@ -239,6 +236,13 @@ def main(page: ft.Page):
 
         page.update()
 
+    # 11b. Splash screen (shown once, when the app starts)
+    def show_splash():
+        page.navigation_bar = None
+        page.clean()
+        page.add(build_splash_view(on_start=show_login))
+        page.update()
+
     # 12. Login screen
     def show_login():
         page.navigation_bar = None
@@ -270,12 +274,12 @@ def main(page: ft.Page):
     page.on_resize = on_resize
 
     # 14. Start application
-    show_login()
+    show_splash()
 
 
 if __name__ == "__main__":
     try:
-        ft.run(main)
+        ft.run(main, assets_dir="assets")
     except Exception:
         logger.exception("Application failed to start.")
         raise
