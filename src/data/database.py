@@ -1,6 +1,10 @@
+
 """SQLite connection and schema for Rinconada FloodWatch."""
 
+import logging
 import sqlite3
+
+logger = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -60,13 +64,21 @@ CREATE TABLE IF NOT EXISTS settings (
 
 def connect(db_path) -> sqlite3.Connection:
     """Open a connection with foreign keys enforced."""
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    try:
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
+    except sqlite3.Error:
+        logger.exception("Failed to connect to database: %s", db_path)
+        raise
 
 
 def init_db(conn: sqlite3.Connection) -> None:
     """Create all tables if they do not exist yet."""
-    conn.executescript(SCHEMA)
-    conn.commit()
+    try:
+        conn.executescript(SCHEMA)
+        conn.commit()
+    except sqlite3.Error:
+        logger.exception("Failed to initialize database schema.")
+        raise

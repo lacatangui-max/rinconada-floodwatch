@@ -77,7 +77,7 @@ ruff check src tests
 
 Tests use an in-memory SQLite database, so no live database is needed.
 Coverage is measured on the logic layer (`src/data` and `src/viewmodels`),
-because the Flet views are deliberately thin. Coverage is about 98%.
+because the Flet views are deliberately thin. Coverage of the ViewModel and repository modules is approximately 97.5%, exceeding the required 70% threshold. Overall source coverage is 54%, including the Flet interface and application startup modules.
 
 ## Project structure
 

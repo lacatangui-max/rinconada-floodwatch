@@ -1,5 +1,6 @@
 import logging
 import os
+import sqlite3
 
 import flet as ft
 
@@ -48,13 +49,24 @@ def main(page: ft.Page):
     # 2. Initialize database and ViewModels
     db_path = get_db_path()
 
-    print("===== DATABASE DEBUG =====")
-    print("Database path:", db_path)
-    print("FLET_APP_STORAGE_DATA:", os.environ.get("FLET_APP_STORAGE_DATA"))
-    print("==========================")
+    logger.info("Database path: %s", db_path)
+    logger.info(
+        "FLET_APP_STORAGE_DATA: %s",
+        os.environ.get("FLET_APP_STORAGE_DATA", "Not set"),
+    )
 
     conn = connect(db_path)
     init_db(conn)
+
+    def close_database(e):
+        """Close the database connection when the app disconnects."""
+        try:
+            conn.close()
+            logger.info("Database connection closed.")
+        except sqlite3.Error:
+            logger.exception("Failed to close database connection.")
+
+    page.on_disconnect = close_database
 
     auth_vm = AuthViewModel(UserRepository(conn))
 
