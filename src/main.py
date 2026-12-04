@@ -11,6 +11,7 @@ from data.database import connect, init_db
 from data.report_repository import ReportRepository
 from data.user_repository import UserRepository
 from logging_setup import setup_logging
+from theme import build_theme
 from viewmodels.advisory_viewmodel import AdvisoryViewModel
 from viewmodels.auth_viewmodel import AuthViewModel
 from viewmodels.report_viewmodel import ReportViewModel
@@ -45,6 +46,9 @@ def main(page: ft.Page):
         APP_VERSION,
         log_file,
     )
+
+    # Apply the shared look and feel
+    page.theme = build_theme()
 
     # 2. Initialize database and ViewModels
     db_path = get_db_path()
