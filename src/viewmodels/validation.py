@@ -1,3 +1,4 @@
+
 """Input validation. Returns friendly messages and never raises."""
 
 import re
@@ -10,19 +11,23 @@ DATE_FORMAT = "%Y-%m-%d %H:%M"
 MIN_USERNAME_LENGTH = 3
 MIN_PASSWORD_LENGTH = 8
 MIN_DESCRIPTION_LENGTH = 10
+
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE_PATTERN = re.compile(r"^(09|\+639)\d{9}$")
 
 
-def _check_coordinate(value, low, high, label):
-    """Return an error message for a bad coordinate, or None if it is fine."""
+def _check_coordinate(value, field, minimum, maximum, errors):
+    """Validate a coordinate and add a friendly error when invalid."""
     try:
         number = float(value)
     except (TypeError, ValueError):
-        return f"{label} must be a number."
-    if not low <= number <= high:
-        return f"{label} must be between {low} and {high}."
-    return None
+        errors[field] = f"Please enter a valid {field}."
+        return
+
+    if not minimum <= number <= maximum:
+        errors[field] = (
+            f"{field.capitalize()} must be between {minimum} and {maximum}."
+        )
 
 
 def validate_report(
@@ -37,24 +42,37 @@ def validate_report(
 ) -> dict:
     """Return {field: message}. An empty dict means the report is valid."""
     errors = {}
-    if not location_name or not location_name.strip():
+
+    # Location name
+    if not isinstance(location_name, str) or not location_name.strip():
         errors["location_name"] = "Please enter the location."
 
-    lat_error = _check_coordinate(latitude, -90, 90, "Latitude")
-    if lat_error:
-        errors["latitude"] = lat_error
-    lon_error = _check_coordinate(longitude, -180, 180, "Longitude")
-    if lon_error:
-        errors["longitude"] = lon_error
+    # Coordinates are optional, but must be supplied as a pair.
+    latitude_missing = latitude in (None, "")
+    longitude_missing = longitude in (None, "")
 
+    if latitude_missing != longitude_missing:
+        errors["latitude"] = "Both coordinates must be provided together."
+        errors["longitude"] = "Both coordinates must be provided together."
+
+    elif not latitude_missing:
+        _check_coordinate(latitude, "latitude", -90, 90, errors)
+        _check_coordinate(longitude, "longitude", -180, 180, errors)
+
+    # Water level
     if water_level not in WATER_LEVELS:
         errors["water_level"] = "Please choose a water level."
 
-    if not description or len(description.strip()) < MIN_DESCRIPTION_LENGTH:
+    # Description
+    if (
+        not isinstance(description, str)
+        or len(description.strip()) < MIN_DESCRIPTION_LENGTH
+    ):
         errors["description"] = (
             f"Describe what you saw (at least {MIN_DESCRIPTION_LENGTH} characters)."
         )
 
+    # Observation date and time
     try:
         observed = datetime.strptime(observed_at, DATE_FORMAT)
         if observed > datetime.now():
@@ -62,44 +80,59 @@ def validate_report(
     except (TypeError, ValueError):
         errors["observed_at"] = "Use the format YYYY-MM-DD HH:MM."
 
+    # Municipality and barangay
     if municipality is not None and municipality not in MUNICIPALITIES:
         errors["municipality"] = "Please choose a municipality."
-    if barangay is not None and not barangay.strip():
-        errors["barangay"] = "Please choose a barangay."
+
+    if barangay is not None:
+        if not isinstance(barangay, str) or not barangay.strip():
+            errors["barangay"] = "Please choose a barangay."
+
     return errors
 
 
 def validate_registration(username, password, username_taken: bool) -> dict:
-    """Return {field: message}. The caller tells us if the username is taken."""
+    """Return validation errors for a new account."""
     errors = {}
-    if not username or len(username.strip()) < MIN_USERNAME_LENGTH:
+
+    if not isinstance(username, str) or len(username.strip()) < MIN_USERNAME_LENGTH:
         errors["username"] = (
             f"Username must be at least {MIN_USERNAME_LENGTH} characters."
         )
     elif username_taken:
         errors["username"] = "That email or phone number is already registered."
-    if not password or len(password) < MIN_PASSWORD_LENGTH:
+
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
         errors["password"] = (
             f"Password must be at least {MIN_PASSWORD_LENGTH} characters."
         )
+
     return errors
 
 
 def validate_contact(contact) -> dict:
     """Check that the contact is an email or a Philippine mobile number."""
     value = (contact or "").strip().replace(" ", "").replace("-", "")
-    if EMAIL_PATTERN.match(value) or PHONE_PATTERN.match(value):
+
+    if EMAIL_PATTERN.fullmatch(value) or PHONE_PATTERN.fullmatch(value):
         return {}
-    return {"username": "Enter a valid email or phone number (09XXXXXXXXX)."}
+
+    return {
+        "username": "Enter a valid email or phone number (09XXXXXXXXX)."
+    }
 
 
 def validate_profile(full_name, municipality, barangay) -> dict:
     """Check the extra fields collected when a resident registers."""
     errors = {}
-    if not full_name or not full_name.strip():
+
+    if not isinstance(full_name, str) or not full_name.strip():
         errors["full_name"] = "Please enter your full name."
+
     if municipality not in MUNICIPALITIES:
         errors["municipality"] = "Please choose a municipality."
-    if not barangay or not barangay.strip():
+
+    if not isinstance(barangay, str) or not barangay.strip():
         errors["barangay"] = "Please choose a barangay."
+
     return errors

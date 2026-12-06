@@ -77,3 +77,12 @@ class UserRepository:
             (password_hash, salt, username),
         )
         self._conn.commit()
+
+    def update_profile(self, user_id, username, full_name, municipality, barangay) -> None:
+        """Update a user's own contact and profile details."""
+        self._conn.execute(
+            "UPDATE users SET username = ?, full_name = ?, municipality = ?, "
+            "barangay = ? WHERE id = ?",
+            (username, full_name, municipality, barangay, user_id),
+        )
+        self._conn.commit()

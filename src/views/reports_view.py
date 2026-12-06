@@ -1,99 +1,271 @@
+"""Reports view: submit, search, filter, edit, and review flood reports.
 
-"""Reports view: submit, search, filter, edit, and review flood reports."""
+Residents see the report form. Staff and admins do not submit reports:
+they see the filters and the report list, with review actions.
+"""
 
 from datetime import datetime
 
 import flet as ft
 
-from constants import MUNICIPALITIES, WATER_LEVEL_LABELS
+from constants import BARANGAYS, MUNICIPALITIES, WATER_LEVEL_LABELS
+from theme import (
+    DISPLAY_FONT,
+    HEADING_FONT,
+    RADIUS_CARD,
+    RADIUS_PILL,
+    SERIF_FONT,
+    accent_text,
+    card_color,
+    glass_border,
+    glass_color,
+    glass_shadow,
+    heading_color,
+    primary_btn,
+    selected_chip,
+    text_color,
+    tile_color,
+)
+from viewmodels.geo import coordinates_for, location_label
+from views.components import (
+    build_header_logo,
+    form_label,
+    pill_dropdown,
+    pill_field,
+    shadowed,
+    soft_shadow,
+)
+
+DATE_FORMAT = "%Y-%m-%d %H:%M"
+SUBMIT_TEXT = "REPORT NOW"
+EDIT_TEXT = "SAVE CHANGES"
 
 
-def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
+def _now() -> str:
+    return datetime.now().strftime(DATE_FORMAT)
+
+
+def _panel(content: ft.Control) -> ft.Container:
+    """A rounded card with a soft shadow (light grey, or navy in dark mode)."""
+    return ft.Container(
+        content=content,
+        bgcolor=glass_color(),
+        border=glass_border(),
+        border_radius=RADIUS_CARD,
+        padding=18,
+        shadow=glass_shadow(soft=True),
+    )
+
+
+def _wide(field: ft.TextField, radius: int = RADIUS_PILL) -> ft.Container:
+    """Stretch a field to the full width of its container."""
+    field.expand = True
+    return shadowed(ft.Row([field]), radius)
+
+
+def _section(label: str, control: ft.Control) -> ft.Control:
+    """A bold uppercase label with its field underneath."""
+    return ft.Column(
+        [form_label(label), control],
+        spacing=6,
+    )
+
+
+def _heading(value: str, size: int = 22) -> ft.Text:
+    return ft.Text(
+        value,
+        font_family=DISPLAY_FONT,
+        size=size,
+        weight=ft.FontWeight.BOLD,
+        color=heading_color(),
+    )
+
+
+def build_reports_view(
+    page: ft.Page,
+    report_vm,
+    on_back=None,
+) -> ft.Control:
     """Build the community flood reports screen."""
+
+    # ---------------------------------------------------------
+    # USER INFORMATION
+    # ---------------------------------------------------------
 
     user = report_vm._auth.current_user
     user_id = user["id"]
-    is_staff = report_vm.is_staff
+    is_staff = report_vm.is_staff  # staff and admin: review only, no submitting
 
-    # ----- Form fields -----
+    editing = {"report": None}
 
-    location_field = ft.TextField(
-        label="Location name",
-        hint_text="Example: Near the public market",
-    )
+    # ---------------------------------------------------------
+    # MUNICIPALITY AND BARANGAY DROPDOWNS
+    # ---------------------------------------------------------
 
-    municipality_field = ft.Dropdown(
-        label="Municipality",
-        options=[
+    municipality_field, municipality_box = pill_dropdown(
+        [
             ft.DropdownOption(key=name, text=name)
             for name in MUNICIPALITIES
         ],
-        value=(
-            user["municipality"]
-            if user["municipality"] in MUNICIPALITIES
-            else None
-        ),
-         col={"xs": 12, "sm": 6},
+        hint="Choose a municipality",
     )
 
-    barangay_field = ft.TextField(
-        label="Barangay",
-        value=user["barangay"] or "",
-        col={"xs": 12, "sm": 6},
+    barangay_field, barangay_box = pill_dropdown(
+        [],
+        hint="Choose a municipality first",
     )
 
-    latitude_field = ft.TextField(
-        label="Latitude",
-        hint_text="Example: 13.425",
-        keyboard_type=ft.KeyboardType.NUMBER,
-        expand=True,
+    barangay_field.disabled = True
+
+    def load_barangays(municipality, selected_barangay=None):
+        """Load barangays belonging to the selected municipality."""
+
+        municipality = (municipality or "").strip()
+
+        barangays = BARANGAYS.get(municipality, [])
+
+        barangay_field.options = [
+            ft.DropdownOption(key=name, text=name)
+            for name in barangays
+        ]
+
+        # Keep an existing barangay only if it belongs
+        # to the selected municipality.
+        if selected_barangay in barangays:
+            barangay_field.value = selected_barangay
+        else:
+            barangay_field.value = None
+
+        barangay_field.disabled = not bool(barangays)
+
+        barangay_field.hint_text = (
+            "Choose a barangay"
+            if barangays
+            else "Choose a municipality first"
+        )
+
+        print("\n========== BARANGAY DROPDOWN ==========")
+        print("Municipality:", repr(municipality))
+        print("Barangays found:", len(barangays))
+        print("Dropdown disabled:", barangay_field.disabled)
+
+    def on_municipality_change(e):
+        """Update the barangay options after municipality selection."""
+
+        municipality = e.control.value
+
+        print("\n========== MUNICIPALITY CHANGED ==========")
+        print("Selected municipality:", repr(municipality))
+
+        load_barangays(municipality)
+
+        municipality_field.error_text = None
+        barangay_field.error_text = None
+
+        page.update()
+
+    # Support both Flet dropdown selection event styles.
+    municipality_field.on_change = on_municipality_change
+    municipality_field.on_select = on_municipality_change
+
+    # ---------------------------------------------------------
+    # FLOOD LEVEL SELECTION
+    # ---------------------------------------------------------
+
+    selected_level = {"value": None}
+
+    level_chips: dict[str, ft.Container] = {}
+
+    water_error = ft.Text(
+        "",
+        color=ft.Colors.ERROR,
+        size=12,
     )
 
-    longitude_field = ft.TextField(
-        label="Longitude",
-        hint_text="Example: 123.412",
-        keyboard_type=ft.KeyboardType.NUMBER,
-        expand=True,
-    )
+    def paint_chips():
+        """Update the appearance of the selected flood-level chip."""
+        for key, chip in level_chips.items():
+            is_selected = selected_level["value"] == key
 
-    water_level_field = ft.Dropdown(
-        label="Water level",
-        options=[
-            ft.DropdownOption(key=key, text=label)
-            for key, label in WATER_LEVEL_LABELS.items()
-        ],
-    )
+            chip.bgcolor = selected_chip() if is_selected else card_color()
+            chip.content.color = (
+                ft.Colors.WHITE if is_selected else text_color()
+            )
 
-    observed_at_field = ft.TextField(
-        label="Observation date and time",
-        value=datetime.now().strftime("%Y-%m-%d %H:%M"),
-        hint_text="YYYY-MM-DD HH:MM",
-    )
+    def pick_level(key):
+        """Select a flood level."""
+        selected_level["value"] = key
+        water_error.value = ""
 
-    description_field = ft.TextField(
-        label="Description",
-        hint_text="Describe the flooding and what you observed.",
+        paint_chips()
+        page.update()
+
+    for key, label in WATER_LEVEL_LABELS.items():
+        level_chips[key] = ft.Container(
+            content=ft.Text(
+                label,
+                font_family=DISPLAY_FONT,
+                size=14,
+                weight=ft.FontWeight.BOLD,
+                color=text_color(),
+            ),
+            bgcolor=card_color(),
+            border_radius=RADIUS_PILL,
+            padding=ft.Padding.symmetric(
+                horizontal=16,
+                vertical=8,
+            ),
+            shadow=soft_shadow(),
+            ink=True,
+            on_click=lambda e, k=key: pick_level(k),
+        )
+
+    # ---------------------------------------------------------
+    # OTHER FORM FIELDS
+    # ---------------------------------------------------------
+
+    description_field = pill_field(
+        "Describe the flooding and what you observed.",
+        radius=20,
         multiline=True,
         min_lines=3,
         max_lines=5,
     )
 
-    form_message = ft.Text(color=ft.Colors.ERROR)
-    editing_id = {"value": None}
+    observed_field = pill_field(
+        "YYYY-MM-DD HH:MM",
+        value=_now(),
+    )
 
-    # ----- Search and filters -----
+    form_message = ft.Text(
+        "",
+        color=ft.Colors.ERROR,
+    )
+
+    error_targets = {
+        "municipality": municipality_field,
+        "barangay": barangay_field,
+        "description": description_field,
+        "observed_at": observed_field,
+    }
+
+    # ---------------------------------------------------------
+    # SEARCH AND FILTERS
+    # ---------------------------------------------------------
 
     search_field = ft.TextField(
         label="Search reports",
+        value=report_vm.filters.get("text") or "",
         hint_text="Search by location or description",
         prefix_icon=ft.Icons.SEARCH,
     )
 
     status_filter = ft.Dropdown(
         label="Status",
-        value="",
+        value=report_vm.filters.get("status") or "",
         options=[
             ft.DropdownOption(key="", text="All statuses"),
+            ft.DropdownOption(key="pending", text="Pending"),
             ft.DropdownOption(key="submitted", text="Submitted"),
             ft.DropdownOption(key="under_review", text="Under Review"),
             ft.DropdownOption(key="verified", text="Verified"),
@@ -105,7 +277,7 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
 
     water_filter = ft.Dropdown(
         label="Water level",
-        value="",
+        value=report_vm.filters.get("water_level") or "",
         options=[
             ft.DropdownOption(key="", text="All water levels"),
             *[
@@ -118,32 +290,58 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
 
     report_list = ft.Column(spacing=12)
 
-    # ----- Helpers -----
+    # ---------------------------------------------------------
+    # GENERAL HELPERS
+    # ---------------------------------------------------------
 
     def show_message(message, color=ft.Colors.ERROR):
         form_message.value = message
         form_message.color = color
         page.update()
 
-    def clear_form():
-        editing_id["value"] = None
-        location_field.value = ""
-        latitude_field.value = ""
-        longitude_field.value = ""
-        water_level_field.value = None
-        observed_at_field.value = datetime.now().strftime(
-            "%Y-%m-%d %H:%M"
-        )
-        description_field.value = ""
-        municipality_field.value = (
-            user["municipality"]
-            if user["municipality"] in MUNICIPALITIES
-            else None
-        )
-        barangay_field.value = user["barangay"] or ""
-        form_message.value = ""
-        save_button.text = "Submit report"
+    def show_errors(errors):
+        for key, control in error_targets.items():
+            control.error_text = errors.get(key)
+
+        water_error.value = errors.get("water_level", "")
+        form_message.value = errors.get("_form", "")
+        form_message.color = ft.Colors.ERROR
+
         page.update()
+
+    # ---------------------------------------------------------
+    # CLEAR FORM
+    # ---------------------------------------------------------
+
+    def clear_form():
+        """Reset all report form fields."""
+        editing["report"] = None
+
+        municipality_field.value = None
+        municipality_field.error_text = None
+
+        load_barangays(None)
+        barangay_field.error_text = None
+
+        selected_level["value"] = None
+        paint_chips()
+
+        description_field.value = ""
+        observed_field.value = _now()
+
+        for control in error_targets.values():
+            control.error_text = None
+
+        water_error.value = ""
+        form_message.value = ""
+
+        save_button.text = SUBMIT_TEXT
+
+        page.update()
+
+    # ---------------------------------------------------------
+    # FILTER FUNCTIONS
+    # ---------------------------------------------------------
 
     def apply_filters(e=None):
         report_vm.set_filter(
@@ -151,93 +349,194 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
             status=status_filter.value,
             water_level=water_filter.value,
         )
+
         refresh_reports()
 
     def clear_all_filters(e=None):
         search_field.value = ""
         status_filter.value = ""
         water_filter.value = ""
+
         report_vm.clear_filters()
+
         refresh_reports()
+
+    # ---------------------------------------------------------
+    # EDIT REPORT
+    # ---------------------------------------------------------
 
     def start_edit(report):
-        editing_id["value"] = report["id"]
-        location_field.value = report["location_name"]
+        """Load an existing report into the form."""
+        editing["report"] = report
+
         municipality_field.value = report["municipality"] or None
-        barangay_field.value = report["barangay"] or ""
-        latitude_field.value = str(report["latitude"])
-        longitude_field.value = str(report["longitude"])
-        water_level_field.value = report["water_level"]
-        observed_at_field.value = report["observed_at"]
-        description_field.value = report["description"]
-        form_message.value = "Editing report. Update the fields below."
-        form_message.color = ft.Colors.BLUE
-        save_button.text = "Save changes"
-        page.update()
 
-    # ----- Submit and edit -----
-
-    def save_report(e):
-        location = location_field.value or ""
-        municipality = municipality_field.value
-        barangay = barangay_field.value or ""
-        latitude = latitude_field.value
-        longitude = longitude_field.value
-        water_level = water_level_field.value
-        observed_at = observed_at_field.value or ""
-        description = description_field.value or ""
-
-        if editing_id["value"] is None:
-            errors = report_vm.submit_report(
-                location_name=location,
-                latitude=latitude,
-                longitude=longitude,
-                water_level=water_level,
-                description=description,
-                observed_at=observed_at,
-                municipality=municipality,
-                barangay=barangay,
-            )
-        else:
-            errors = report_vm.edit_report(
-                report_id=editing_id["value"],
-                location_name=location,
-                latitude=latitude,
-                longitude=longitude,
-                water_level=water_level,
-                description=description,
-                observed_at=observed_at,
-                municipality=municipality,
-                barangay=barangay,
-            )
-
-        if errors:
-            message = "\n".join(errors.values())
-            show_message(message)
-            return
-
-        clear_form()
-        refresh_reports()
-        show_message(
-            "Report saved successfully!",
-            ft.Colors.GREEN,
+        load_barangays(
+            municipality_field.value,
+            report["barangay"] or None,
         )
 
+        selected_level["value"] = report["water_level"]
+        paint_chips()
+
+        observed_field.value = report["observed_at"]
+        description_field.value = report["description"]
+
+        for control in error_targets.values():
+            control.error_text = None
+
+        water_error.value = ""
+
+        form_message.value = (
+            "Editing report. Update the fields above."
+        )
+        form_message.color = ft.Colors.BLUE
+
+        save_button.text = EDIT_TEXT
+
+        page.update()
+
+    # ---------------------------------------------------------
+    # LOCATION AND COORDINATES
+    # ---------------------------------------------------------
+
+    def place_for(municipality, barangay):
+        """Return location name and verified coordinates."""
+        original = editing["report"]
+
+        coordinates = coordinates_for(municipality, barangay)
+
+        if coordinates is None:
+            latitude, longitude = None, None
+        else:
+            latitude, longitude = coordinates
+
+        location = (
+            original["location_name"]
+            if original is not None
+            and (original["municipality"] or None) == municipality
+            and (original["barangay"] or "") == barangay
+            else location_label(municipality, barangay)
+        )
+
+        return location, latitude, longitude
+
+    # ---------------------------------------------------------
+    # SUBMIT AND UPDATE REPORT
+    # ---------------------------------------------------------
+
+    def save_report(e):
+        """Validate and save a new or edited flood report."""
+        print("\n========== REPORT BUTTON CLICKED ==========")
+
+        try:
+            municipality = municipality_field.value
+            barangay = (barangay_field.value or "").strip()
+
+            location, latitude, longitude = place_for(
+                municipality,
+                barangay,
+            )
+
+            fields = {
+                "location_name": location,
+                "latitude": latitude,
+                "longitude": longitude,
+                "water_level": selected_level["value"],
+                "description": description_field.value or "",
+                "observed_at": (observed_field.value or "").strip(),
+                "municipality": municipality,
+                "barangay": barangay,
+            }
+
+            original = editing["report"]
+
+            if original is None:
+                errors = report_vm.submit_report(**fields)
+            else:
+                errors = report_vm.edit_report(
+                    report_id=original["id"],
+                    **fields,
+                )
+
+            print("Validation/save result:", errors)
+
+            if errors:
+                show_errors(errors)
+                return
+
+            clear_form()
+            refresh_reports()
+
+            show_message(
+                "Report saved successfully!",
+                ft.Colors.GREEN,
+            )
+
+            print("REPORT SAVED SUCCESSFULLY")
+
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+
+            show_message(
+                f"Could not save report: {exc}"
+            )
+
+    # ---------------------------------------------------------
+    # SAVE BUTTON
+    # ---------------------------------------------------------
+
     save_button = ft.FilledButton(
-        "Submit report",
-        icon=ft.Icons.SEND,
+        SUBMIT_TEXT,
         on_click=save_report,
+        expand=1,
+        height=48,
+        style=ft.ButtonStyle(
+            bgcolor=primary_btn(),
+            color=ft.Colors.WHITE,
+            shape=ft.RoundedRectangleBorder(
+                radius=RADIUS_PILL,
+            ),
+            text_style=ft.TextStyle(
+                font_family=HEADING_FONT,
+                size=16,
+            ),
+        ),
     )
 
-    def cancel_edit(e):
-        clear_form()
+    # ---------------------------------------------------------
+    # GO BACK
+    # ---------------------------------------------------------
 
-    cancel_button = ft.OutlinedButton(
-        "Cancel",
-        on_click=cancel_edit,
+    def go_back(e):
+        if editing["report"] is None and on_back is not None:
+            on_back(e)
+        else:
+            clear_form()
+
+    back_button = ft.FilledButton(
+        "GO BACK",
+        on_click=go_back,
+        expand=1,
+        height=48,
+        style=ft.ButtonStyle(
+            bgcolor=tile_color(),
+            color=text_color(),
+            shape=ft.RoundedRectangleBorder(
+                radius=RADIUS_PILL,
+            ),
+            text_style=ft.TextStyle(
+                font_family=HEADING_FONT,
+                size=16,
+            ),
+        ),
     )
 
-    # ----- Delete and undo -----
+    # ---------------------------------------------------------
+    # DELETE AND UNDO
+    # ---------------------------------------------------------
 
     def delete_report(report_id):
         error = report_vm.delete_report(report_id)
@@ -247,6 +546,7 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
             return
 
         refresh_reports()
+
         show_message(
             "Report deleted. You can undo this action.",
             ft.Colors.GREEN,
@@ -260,9 +560,22 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
             return
 
         refresh_reports()
-        show_message("Previous action successfully undone.", ft.Colors.GREEN)
 
-    # ----- Staff review -----
+        show_message(
+            "Previous action successfully undone.",
+            ft.Colors.GREEN,
+        )
+
+    undo_button = ft.OutlinedButton(
+        "Undo",
+        icon=ft.Icons.UNDO,
+        on_click=undo_last_action,
+        disabled=not report_vm.can_undo,
+    )
+
+    # ---------------------------------------------------------
+    # STAFF REVIEW
+    # ---------------------------------------------------------
 
     def review_report(report_id, new_status):
         error = report_vm.change_status(
@@ -276,82 +589,109 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
             return
 
         refresh_reports()
+
         show_message(
-            f"Report status changed to {new_status.replace('_', ' ').title()}.",
+            (
+                "Report status changed to "
+                f"{new_status.replace('_', ' ').title()}."
+            ),
             ft.Colors.GREEN,
         )
 
-    # ----- Report cards -----
+    # ---------------------------------------------------------
+    # REPORT CARDS
+    # ---------------------------------------------------------
 
     def make_report_card(report):
         report_id = report["id"]
-        owner_can_manage = (
-            is_staff or report["user_id"] == user_id
-        )
+
+        is_own = report["user_id"] == user_id
+        owner_can_manage = is_staff or is_own
 
         water_label = WATER_LEVEL_LABELS.get(
             report["water_level"],
             report["water_level"],
         )
 
-        status_label = report["status"].replace("_", " ").title()
+        status_label = report["status"].replace(
+            "_",
+            " ",
+        ).title()
 
         card_content = [
             ft.Row(
                 [
                     ft.Text(
                         report["location_name"],
+                        font_family=DISPLAY_FONT,
                         size=18,
                         weight=ft.FontWeight.BOLD,
                         expand=True,
                     ),
                     ft.Text(
                         status_label,
-                        color=ft.Colors.BLUE,
+                        font_family=DISPLAY_FONT,
+                        color=accent_text(),
                         weight=ft.FontWeight.BOLD,
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
             ft.Text(
-                f"{report['municipality']} · {report['barangay']}"
+                f"{report['municipality']} · {report['barangay']}",
+                font_family=SERIF_FONT,
+                size=15,
             ),
-            ft.Text(f"Water level: {water_label}"),
-            ft.Text(f"Observed: {report['observed_at']}"),
             ft.Text(
-                f"Coordinates: {report['latitude']}, "
-                f"{report['longitude']}"
+                f"Water level: {water_label}",
+                font_family=SERIF_FONT,
+                size=15,
             ),
-            ft.Text(report["description"]),
+            ft.Text(
+                f"Observed: {report['observed_at']}",
+                font_family=SERIF_FONT,
+                size=15,
+            ),
+            ft.Text(
+                report["description"],
+                font_family=SERIF_FONT,
+                size=15,
+            ),
         ]
 
         action_buttons = []
 
+        # Only residents edit, and only their own reports (staff have no form).
+        if is_own and not is_staff:
+            action_buttons.append(
+                ft.OutlinedButton(
+                    "Edit",
+                    icon=ft.Icons.EDIT,
+                    on_click=lambda e, r=report: start_edit(r),
+                )
+            )
+
         if owner_can_manage:
-            action_buttons.extend(
-                [
-                    ft.OutlinedButton(
-                        "Edit",
-                        icon=ft.Icons.EDIT,
-                        on_click=lambda e, r=report: start_edit(r),
+            action_buttons.append(
+                ft.OutlinedButton(
+                    "Delete",
+                    icon=ft.Icons.DELETE,
+                    on_click=lambda e, rid=report_id: (
+                        delete_report(rid)
                     ),
-                    ft.OutlinedButton(
-                        "Delete",
-                        icon=ft.Icons.DELETE,
-                        on_click=lambda e, rid=report_id: delete_report(rid),
-                    ),
-                ]
+                )
             )
 
         if is_staff:
-            next_statuses = report_vm.allowed_next_statuses(report_id)
-
-            for next_status in next_statuses:
+            for next_status in report_vm.allowed_next_statuses(
+                report_id
+            ):
                 action_buttons.append(
                     ft.OutlinedButton(
                         next_status.replace("_", " ").title(),
-                        on_click=lambda e, rid=report_id, s=next_status:
-                            review_report(rid, s),
+                        on_click=lambda e, rid=report_id, s=next_status: (
+                            review_report(rid, s)
+                        ),
                     )
                 )
 
@@ -364,22 +704,23 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
                 )
             )
 
-        return ft.Card(
-            content=ft.Container(
-                content=ft.Column(
-                    card_content,
-                    spacing=8,
-                ),
-                padding=16,
+        return _panel(
+            ft.Column(
+                card_content,
+                spacing=6,
             )
         )
 
-    # ----- Refresh report list -----
+    # ---------------------------------------------------------
+    # REFRESH REPORT LIST
+    # ---------------------------------------------------------
 
     def refresh_reports():
         reports = report_vm.reports
 
         report_list.controls.clear()
+
+        undo_button.disabled = not report_vm.can_undo
 
         if not reports:
             report_list.controls.append(
@@ -393,14 +734,20 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
                             ),
                             ft.Text(
                                 "No flood reports found.",
+                                font_family=DISPLAY_FONT,
                                 size=16,
                                 weight=ft.FontWeight.BOLD,
                             ),
                             ft.Text(
-                                "Submit a report or adjust your filters."
+                                "Adjust your filters."
+                                if is_staff
+                                else "Submit a report or adjust your filters.",
+                                font_family=SERIF_FONT,
                             ),
                         ],
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        horizontal_alignment=(
+                            ft.CrossAxisAlignment.CENTER
+                        ),
                         spacing=8,
                     ),
                     padding=30,
@@ -409,113 +756,121 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
             )
         else:
             report_list.controls.extend(
-                make_report_card(report) for report in reports
+                make_report_card(report)
+                for report in reports
             )
 
         page.update()
 
-    # ----- Build screen -----
+    # ---------------------------------------------------------
+    # FORM LAYOUT (residents only)
+    # ---------------------------------------------------------
 
-    def half(control):
-        """Half the row on wide screens, full row on phones."""
-        control.expand = True
-        return ft.Container(
-            content=ft.Row([control]),
-            col={"xs": 12, "sm": 6},
-        )
-
-    water_level_field.expand = True
-
-    form_card = ft.Card(
-        content=ft.Container(
-            content=ft.Column(
-                [
-                    ft.Text(
-                        "Submit a Flood Report",
-                        size=20,
-                        weight=ft.FontWeight.BOLD,
-                    ),
-                    location_field,
-                    ft.ResponsiveRow(
-                        [half(municipality_field), half(barangay_field)],
-                        spacing=10,
-                        run_spacing=10,
-                    ),
-                    ft.ResponsiveRow(
-                        [half(latitude_field), half(longitude_field)],
-                        spacing=10,
-                        run_spacing=10,
-                    ),
-                    ft.Row([water_level_field]),
-                    observed_at_field,
-                    description_field,
-                    form_message,
-                    ft.Row(
-                        [
-                            save_button,
-                            cancel_button,
-                        ],
-                        wrap=True,
-                    ),
-                ],
-                spacing=12,
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-            ),
-            padding=18,
-        )
-    )
-
-    filters_card = ft.Card(
-        content=ft.Container(
-            content=ft.Column(
-                [
-                    ft.Text(
-                        "Search and Filter Reports",
-                        size=18,
-                        weight=ft.FontWeight.BOLD,
-                    ),
-                    search_field,
-                    ft.ResponsiveRow(
-                        [half(status_filter), half(water_filter)],
-                        spacing=10,
-                        run_spacing=10,
-                    ),
-                    ft.Row(
-                        [
-                            ft.FilledButton(
-                                "Apply filters",
-                                icon=ft.Icons.FILTER_LIST,
-                                on_click=apply_filters,
-                            ),
-                            ft.TextButton(
-                                "Clear filters",
-                                on_click=clear_all_filters,
-                            ),
-                        ],
-                        wrap=True,
-                    ),
-                ],
-                spacing=10,
-            ),
-            padding=18,
-        )
-    )
-
-    header = ft.Row(
+    form_section = ft.Column(
         [
+            _section(
+                "Municipality",
+                municipality_box,
+            ),
+            _section(
+                "Barangay",
+                barangay_box,
+            ),
             ft.Column(
                 [
-                    ft.Text(
-                        "Flood Reports",
-                        size=26,
-                        weight=ft.FontWeight.BOLD,
+                    form_label("Level of flood:"),
+                    ft.Row(
+                        list(level_chips.values()),
+                        wrap=True,
+                        spacing=10,
+                        run_spacing=10,
                     ),
-                    ft.Text(
-                        "Community-reported flood incidents in Rinconada."
-                    ),
+                    water_error,
                 ],
+                spacing=6,
+            ),
+            _section(
+                "Description",
+                _wide(description_field, 20),
+            ),
+            _section(
+                "Time observed",
+                _wide(observed_field),
+            ),
+            form_message,
+            ft.Row(
+                [
+                    back_button,
+                    save_button,
+                ],
+                spacing=16,
+            ),
+        ],
+        spacing=14,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
+
+    # ---------------------------------------------------------
+    # FILTERS CARD
+    # ---------------------------------------------------------
+
+    filters_card = _panel(
+        ft.Column(
+            [
+                _heading("Search and Filter Reports", 18),
+                search_field,
+                ft.Row(
+                    [
+                        status_filter,
+                        water_filter,
+                    ],
+                    spacing=10,
+                ),
+                ft.Row(
+                    [
+                        ft.FilledButton(
+                            "Apply filters",
+                            icon=ft.Icons.FILTER_LIST,
+                            on_click=apply_filters,
+                        ),
+                        ft.TextButton(
+                            "Clear filters",
+                            on_click=clear_all_filters,
+                        ),
+                    ],
+                    wrap=True,
+                ),
+            ],
+            spacing=10,
+        )
+    )
+
+    # ---------------------------------------------------------
+    # UNDO ROW
+    # ---------------------------------------------------------
+
+    undo_row = ft.Row(
+        [
+            ft.Text(
+                "Undo your last delete or review action.",
+                size=12,
+                color=ft.Colors.ON_SURFACE_VARIANT,
                 expand=True,
-                spacing=4,
+            ),
+            undo_button,
+        ],
+        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+    )
+
+    # ---------------------------------------------------------
+    # REPORT LIST HEADER
+    # ---------------------------------------------------------
+
+    list_header = ft.Row(
+        [
+            ft.Container(
+                content=_heading("Reported Incidents"),
+                expand=True,
             ),
             ft.IconButton(
                 icon=ft.Icons.REFRESH,
@@ -525,40 +880,48 @@ def build_reports_view(page: ft.Page, report_vm) -> ft.Control:
         ],
     )
 
-    undo_row = ft.Row(
-        [
-            ft.Text(
-                "Undo your last delete or review action.",
-                size=12,
-                color=ft.Colors.GREY,
-                expand=True,
-            ),
-            ft.OutlinedButton(
-                "Undo",
-                icon=ft.Icons.UNDO,
-                on_click=undo_last_action,
-                disabled=not report_vm.can_undo,
-            ),
-        ],
-        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-    )
+    # ---------------------------------------------------------
+    # INITIALIZE REPORTS
+    # ---------------------------------------------------------
 
     refresh_reports()
 
+    # ---------------------------------------------------------
+    # FINAL SCREEN
+    # ---------------------------------------------------------
+
+    top = [
+        ft.Row(
+            [build_header_logo()],
+            alignment=ft.MainAxisAlignment.CENTER,
+        ),
+        ft.Container(height=4),
+    ]
+
+    if is_staff:
+        # Staff and admin review reports; residents are the ones who report.
+        top.append(
+            ft.Text(
+                "Residents submit flood reports. Use the review queue on "
+                "Home to verify or reject them.",
+                font_family=SERIF_FONT,
+                size=14,
+                color=text_color(),
+            )
+        )
+    else:
+        top.extend([form_section, ft.Container(height=8)])
+
     return ft.Column(
         [
-            header,
-            form_card,
+            *top,
             filters_card,
             undo_row,
-            ft.Text(
-                "Reported Incidents",
-                size=20,
-                weight=ft.FontWeight.BOLD,
-            ),
+            list_header,
             report_list,
         ],
         spacing=14,
         expand=True,
         scroll=ft.ScrollMode.AUTO,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
