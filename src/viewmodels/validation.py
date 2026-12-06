@@ -84,9 +84,8 @@ def validate_report(
     if municipality is not None and municipality not in MUNICIPALITIES:
         errors["municipality"] = "Please choose a municipality."
 
-    if barangay is not None:
-        if not isinstance(barangay, str) or not barangay.strip():
-            errors["barangay"] = "Please choose a barangay."
+    if barangay is not None and (not isinstance(barangay, str) or not barangay.strip()):
+        errors["barangay"] = "Please choose a barangay."
 
     return errors
 

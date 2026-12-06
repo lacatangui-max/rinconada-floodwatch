@@ -4,6 +4,7 @@ Residents see the report form. Staff and admins do not submit reports:
 they see the filters and the report list, with review actions.
 """
 
+import logging
 from datetime import datetime
 
 import flet as ft
@@ -35,6 +36,8 @@ from views.components import (
     shadowed,
     soft_shadow,
 )
+
+logger = logging.getLogger(__name__)
 
 DATE_FORMAT = "%Y-%m-%d %H:%M"
 SUBMIT_TEXT = "REPORT NOW"
@@ -144,20 +147,10 @@ def build_reports_view(
             else "Choose a municipality first"
         )
 
-        print("\n========== BARANGAY DROPDOWN ==========")
-        print("Municipality:", repr(municipality))
-        print("Barangays found:", len(barangays))
-        print("Dropdown disabled:", barangay_field.disabled)
-
     def on_municipality_change(e):
         """Update the barangay options after municipality selection."""
 
-        municipality = e.control.value
-
-        print("\n========== MUNICIPALITY CHANGED ==========")
-        print("Selected municipality:", repr(municipality))
-
-        load_barangays(municipality)
+        load_barangays(e.control.value)
 
         municipality_field.error_text = None
         barangay_field.error_text = None
@@ -427,8 +420,6 @@ def build_reports_view(
 
     def save_report(e):
         """Validate and save a new or edited flood report."""
-        print("\n========== REPORT BUTTON CLICKED ==========")
-
         try:
             municipality = municipality_field.value
             barangay = (barangay_field.value or "").strip()
@@ -459,8 +450,6 @@ def build_reports_view(
                     **fields,
                 )
 
-            print("Validation/save result:", errors)
-
             if errors:
                 show_errors(errors)
                 return
@@ -473,16 +462,9 @@ def build_reports_view(
                 ft.Colors.GREEN,
             )
 
-            print("REPORT SAVED SUCCESSFULLY")
-
-        except Exception as exc:
-            import traceback
-
-            traceback.print_exc()
-
-            show_message(
-                f"Could not save report: {exc}"
-            )
+        except Exception:
+            logger.exception("Could not save report")
+            show_message("Sorry, the report could not be saved. Please try again.")
 
     # ---------------------------------------------------------
     # SAVE BUTTON

@@ -31,13 +31,13 @@ from views.greeting_view import build_greeting_view
 from views.hotlines_view import build_hotlines_view
 from views.login_view import build_login_view
 from views.maps_view import build_maps_view
+from views.post_advisory_view import build_post_advisory_view
 from views.profile_view import build_profile_view
 from views.register_view import build_register_view
 from views.report_detail_view import build_report_detail_view
 from views.reports_view import build_reports_view
 from views.review_queue_view import build_review_queue_view
 from views.splash_view import build_splash_view
-from views.post_advisory_view import build_post_advisory_view
 from views.staff_home_view import build_staff_home_view
 from views.staff_ui import CLOSED, time_ago
 from views.users_view import build_users_view

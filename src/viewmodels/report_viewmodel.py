@@ -24,6 +24,7 @@ FILTER_KEYS = (
 LOGIN_MESSAGE = "Please log in first."
 SAVE_ERROR = "Something went wrong while saving. Please try again."
 STAFF_ONLY = "Only authorized staff can review reports."
+RESIDENT_ONLY = "Only residents can submit reports."
 
 
 class ReportViewModel(Observable):
