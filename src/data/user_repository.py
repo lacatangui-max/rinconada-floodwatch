@@ -68,6 +68,13 @@ class UserRepository:
             "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND is_active = 1"
         ).fetchone()
         return row["n"]
+    
+    def has_admin(self) -> bool:
+        """Return True if at least one administrator account exists."""
+        row = self._conn.execute(
+            "SELECT 1 FROM users WHERE role = 'admin' LIMIT 1"
+        ).fetchone()
+        return row is not None
 
 
     def update_password(self, username: str, password_hash: str, salt: str) -> None:

@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 BAD_LOGIN = "Invalid email/phone number or password."
 INACTIVE = "This account is deactivated. Contact an administrator."
 DB_ERROR = "Something went wrong. Please try again."
-
+ADMIN_EXISTS = "An administrator account already exists."
 
 class AuthViewModel(Observable):
     """Registers residents, logs users in and out, and holds the current user."""
@@ -51,6 +51,44 @@ class AuthViewModel(Observable):
             self._users.add(username, digest, salt, "resident", **(profile or {}))
         except sqlite3.Error:
             logger.exception("Could not register user")
+            return {"_form": DB_ERROR}
+        return {}
+
+    def needs_first_admin(self) -> bool:
+        """True when the database has no administrator yet (first launch)."""
+        try:
+            return not self._users.has_admin()
+        except sqlite3.Error:
+            logger.exception("Could not check for an administrator")
+            return False
+
+    def create_first_admin(
+        self, username, password, confirm_password, full_name
+    ) -> dict:
+        """Create the very first administrator. Returns {field: message}.
+
+        Refuses to run if any administrator already exists, so this cannot
+        be used later to create extra admins.
+        """
+        username = (username or "").strip()
+        full_name = (full_name or "").strip()
+        try:
+            if self._users.has_admin():
+                return {"_form": ADMIN_EXISTS}
+            taken = self._users.username_exists(username)
+            errors = validate_registration(username, password, taken)
+            for field, message in validate_contact(username).items():
+                errors.setdefault(field, message)
+            if not full_name:
+                errors["full_name"] = "Please enter your full name."
+            if password != confirm_password:
+                errors.setdefault("confirm_password", "The passwords do not match.")
+            if errors:
+                return errors
+            salt, digest = hash_password(password)
+            self._users.add(username, digest, salt, "admin", full_name=full_name)
+        except sqlite3.Error:
+            logger.exception("Could not create the first administrator")
             return {"_form": DB_ERROR}
         return {}
 
