@@ -27,6 +27,7 @@ from viewmodels.user_admin_viewmodel import UserAdminViewModel
 from views.about_view import build_about_view  # ABOUT
 from views.advisories_view import build_advisories_view
 from views.dashboard_view import build_dashboard_view
+from views.first_admin_view import build_first_admin_view
 from views.greeting_view import build_greeting_view
 from views.hotlines_view import build_hotlines_view
 from views.login_view import build_login_view
@@ -473,12 +474,39 @@ def main(page: ft.Page):
         )
         page.update()
 
+        # 12b. First-run admin setup (only when no administrator exists)
+    def show_first_admin():
+        state["in_app"] = False
+        page.navigation_bar = None
+        page.clean()
+        page.add(
+            themed_background(
+                build_first_admin_view(auth_vm, on_done=admin_created)
+            )
+        )
+        page.update()
+
+    def admin_created():
+        show_login()
+        page.show_dialog(
+            ft.SnackBar(
+                content=ft.Text("Administrator created. Please sign in.")
+            )
+        )
+
+    def start_flow(e=None):
+        """After the splash: first-run admin setup, or the normal login."""
+        if auth_vm.needs_first_admin():
+            show_first_admin()
+        else:
+            show_login()
+
     # 13. Splash screen (shown once, when the app starts)
     def show_splash():
         state["in_app"] = False
         page.navigation_bar = None
         page.clean()
-        page.add(build_splash_view(on_start=show_login, page_width=page.width))
+        page.add(build_splash_view(on_start=start_flow, page_width=page.width))
         page.update()
 
     # 14. Login screen: a successful sign-in goes to the greeting
