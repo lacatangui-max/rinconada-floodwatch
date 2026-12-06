@@ -2,7 +2,7 @@
 
 import flet as ft
 
-from constants import MUNICIPALITIES
+from constants import BARANGAYS, MUNICIPALITIES
 from theme import (
     BODY_FONT,
     HEADING_FONT,
@@ -37,22 +37,37 @@ def _label(value: str) -> ft.Control:
     )
 
 
+def _link_style(color) -> ft.ButtonStyle:
+    """A plain text link: no grey pill, no extra padding."""
+    return ft.ButtonStyle(
+        color=color,
+        bgcolor=ft.Colors.TRANSPARENT,
+        overlay_color=ft.Colors.TRANSPARENT,
+        padding=ft.Padding.symmetric(horizontal=4, vertical=0),
+        text_style=ft.TextStyle(
+            font_family=BODY_FONT, size=14, weight=ft.FontWeight.BOLD
+        ),
+    )
+
+
 def build_register_view(auth_vm, on_done, on_back) -> ft.Control:
     """Return the sign-up screen.
 
     on_done is called after a successful sign-up; on_back returns to login.
     """
 
-    full_name = auth_field("")
-    contact = auth_field("")
-    barangay = auth_field("")
-    password = auth_field("", password=True)
+    full_name = auth_field("e.g. Juan Dela Cruz")
+    contact = auth_field("name@email.com or 09XX XXX XXXX")
+    password = auth_field("At least 8 characters", password=True)
+    full_name.autofocus = True  # the cursor starts in the first field
 
     # The dropdown is transparent and fills a mauve pill container, because
     # Flet's Dropdown ignores bgcolor and sizes itself to its content.
     municipality = ft.Dropdown(
         options=[ft.DropdownOption(key=name, text=name) for name in MUNICIPALITIES],
-        text_style=ft.TextStyle(font_family=BODY_FONT),
+        hint_text="Choose a municipality",
+        hint_style=ft.TextStyle(font_family=BODY_FONT, color="#5A4E4E"),
+        text_style=ft.TextStyle(font_family=BODY_FONT, color="#1F1B1B"),
         filled=False,
         border_color=ft.Colors.TRANSPARENT,
         content_padding=ft.Padding.symmetric(horizontal=16, vertical=0),
@@ -65,7 +80,44 @@ def build_register_view(auth_vm, on_done, on_back) -> ft.Control:
         height=FIELD_HEIGHT,
     )
 
-    for field in (full_name, contact, barangay, password):
+    # Barangay works like the Reports form: it stays disabled until a
+    # municipality is chosen, then lists only that municipality's barangays.
+    barangay = ft.Dropdown(
+        options=[],
+        hint_text="Choose a municipality first",
+        hint_style=ft.TextStyle(font_family=BODY_FONT, color="#5A4E4E"),
+        text_style=ft.TextStyle(font_family=BODY_FONT, color="#1F1B1B"),
+        filled=False,
+        border_color=ft.Colors.TRANSPARENT,
+        content_padding=ft.Padding.symmetric(horizontal=16, vertical=0),
+        expand=True,
+        disabled=True,
+    )
+    barangay_box = ft.Container(
+        content=ft.Row([barangay]),
+        bgcolor=INPUT_AUTH,
+        border_radius=RADIUS_PILL,
+        height=FIELD_HEIGHT,
+    )
+
+    def load_barangays(e):
+        """Fill the barangay list after a municipality is chosen."""
+        names = BARANGAYS.get((municipality.value or "").strip(), [])
+        barangay.options = [ft.DropdownOption(key=n, text=n) for n in names]
+        barangay.value = None
+        barangay.disabled = not names
+        barangay.hint_text = (
+            "Choose a barangay" if names else "Choose a municipality first"
+        )
+        municipality.error_text = None
+        barangay.error_text = None
+        e.page.update()
+
+    # Support both Flet dropdown selection event styles (as in Reports).
+    municipality.on_change = load_barangays
+    municipality.on_select = load_barangays
+
+    for field in (full_name, contact, password):
         field.height = FIELD_HEIGHT
 
     agree = ft.Checkbox(
@@ -99,11 +151,55 @@ def build_register_view(auth_vm, on_done, on_back) -> ft.Control:
         )
         e.page.show_dialog(dialog)
 
+    labels = {
+        "full_name": "Full Name",
+        "username": "Phone Number / Email",
+        "municipality": "Municipality",
+        "barangay": "Barangay",
+        "password": "Password",
+    }
+    boxes = {"municipality": municipality_box, "barangay": barangay_box}
+
+    def mark(key, bad):
+        """Outline a field in red when it needs attention.
+
+        Fields have a fixed height, which would hide error_text under them,
+        so problems are shown with a red outline and the message above the
+        button instead.
+        """
+        if key in boxes:
+            boxes[key].border = ft.Border.all(2, ft.Colors.ERROR) if bad else None
+        else:
+            fields[key].border_color = (
+                ft.Colors.ERROR if bad else ft.Colors.TRANSPARENT
+            )
+
     def handle_register(e):
-        for field in fields.values():
-            field.error_text = None
+        for key in fields:
+            mark(key, False)
         message.value = ""
 
+        values = {
+            "full_name": (full_name.value or "").strip(),
+            "username": (contact.value or "").strip(),
+            "municipality": municipality.value,
+            "barangay": barangay.value,
+            "password": password.value,
+        }
+
+        # 1. Every detail is required.
+        missing = [key for key, value in values.items() if not value]
+        if missing:
+            for key in missing:
+                mark(key, True)
+            message.value = (
+                "Please fill in all required details before creating your "
+                "account.\nMissing: " + ", ".join(labels[key] for key in missing)
+            )
+            e.page.update()
+            return
+
+        # 2. The Terms and Conditions must be accepted.
         if not agree.value:
             message.value = "Please agree to the Terms and Conditions."
             e.page.update()
@@ -113,9 +209,9 @@ def build_register_view(auth_vm, on_done, on_back) -> ft.Control:
         e.page.update()
 
         profile = {
-            "full_name": (full_name.value or "").strip(),
+            "full_name": values["full_name"],
             "municipality": municipality.value,
-            "barangay": (barangay.value or "").strip(),
+            "barangay": barangay.value or "",
         }
         errors = auth_vm.register(contact.value, password.value, profile)
 
@@ -125,21 +221,26 @@ def build_register_view(auth_vm, on_done, on_back) -> ft.Control:
             on_done()
             return
 
-        # Show each message under its field; anything else goes below the form.
-        leftover = []
+        # 3. Problems found by the app (bad format, short password, taken
+        # username): outline the field and list every message above the button.
+        problems = []
         for key, text in errors.items():
             if key in fields:
-                fields[key].error_text = text
+                mark(key, True)
+                problems.append(f"{labels[key]}: {text}")
             else:
-                leftover.append(text)
-        message.value = " ".join(leftover)
+                problems.append(text)
+        message.value = "\n".join(problems)
         e.page.update()
+
+    # Pressing Enter in the password field creates the account.
+    password.on_submit = handle_register
 
     form = ft.Column(
         controls=[
-            ft.Container(height=16),
+            ft.Container(height=8),
             build_logo(),
-            ft.Container(height=24),
+            ft.Container(height=12),
             _label("Full Name:"),
             full_name,
             _label("Phone Number / Email:"),
@@ -147,10 +248,10 @@ def build_register_view(auth_vm, on_done, on_back) -> ft.Control:
             _label("Municipality:"),
             municipality_box,
             _label("Barangay:"),
-            barangay,
+            barangay_box,
             _label("Password:"),
             password,
-            ft.Container(height=8),
+            ft.Container(height=4),
             ft.Row(
                 controls=[
                     agree,
@@ -158,14 +259,11 @@ def build_register_view(auth_vm, on_done, on_back) -> ft.Control:
                     ft.TextButton(
                         "Terms and Conditions",
                         on_click=show_terms,
-                        style=ft.ButtonStyle(
-                            color=TERMS_LINK_BLUE,
-                            padding=ft.Padding.all(0),
-                            text_style=ft.TextStyle(font_family=BODY_FONT, size=14),
-                        ),
+                        style=_link_style(TERMS_LINK_BLUE),
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.CENTER,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=4,
             ),
             message,
@@ -192,17 +290,14 @@ def build_register_view(auth_vm, on_done, on_back) -> ft.Control:
                     ft.TextButton(
                         "SIGN IN",
                         on_click=on_back,
-                        style=ft.ButtonStyle(
-                            color=ft.Colors.BLACK,
-                            padding=ft.Padding.all(0),
-                            text_style=ft.TextStyle(font_family=BODY_FONT, size=14),
-                        ),
+                        style=_link_style(LOGO_BLUE),
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.CENTER,
-                spacing=4,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=2,
             ),
-            ft.Container(height=24),
+            ft.Container(height=8),
         ],
         spacing=6,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,

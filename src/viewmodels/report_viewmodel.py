@@ -1,8 +1,10 @@
+
 """Shared state and rules for flood reports. No Flet imports here."""
 
 import logging
 import sqlite3
 
+from viewmodels.geo import coordinates_for
 from viewmodels.observable import Observable
 from viewmodels.validation import validate_report
 from viewmodels.workflow import allowed_next, can_transition
@@ -40,6 +42,34 @@ class ReportViewModel(Observable):
         self._undo_stack.clear()
         self.notify()
 
+    # ----- coordinate handling -----
+
+    @staticmethod
+    def _report_coordinates(municipality, barangay, latitude, longitude):
+        """Use the barangay's mapped coordinates when a location is selected."""
+
+        if municipality and barangay:
+            coordinates = coordinates_for(municipality, barangay)
+
+            if coordinates is not None:
+                return coordinates
+
+            # Never save guessed coordinates for an unmapped barangay.
+            return None, None
+
+        # Preserve explicitly supplied coordinates only when no barangay
+        # selection is available.
+        latitude_missing = latitude in (None, "")
+        longitude_missing = longitude in (None, "")
+
+        if latitude_missing and longitude_missing:
+            return None, None
+
+        if latitude_missing != longitude_missing:
+            return None, None
+
+        return float(latitude), float(longitude)
+
     # ----- who is allowed to do what -----
 
     @property
@@ -58,11 +88,19 @@ class ReportViewModel(Observable):
     @property
     def reports(self):
         """Reports that match the current filters."""
+        filters = dict(self.filters)
+        # "pending" is not a stored status: it means submitted or under review.
+        pending = filters.get("status") == "pending"
+        if pending:
+            filters["status"] = None
         try:
-            return self._repo.search(**self.filters)
+            rows = self._repo.search(**filters)
         except sqlite3.Error:
             logger.exception("Could not load reports")
             return []
+        if pending:
+            rows = [r for r in rows if r["status"] in ("submitted", "under_review")]
+        return rows
 
     @property
     def total_reports(self) -> int:
@@ -76,6 +114,15 @@ class ReportViewModel(Observable):
     @property
     def count_by_water_level(self) -> dict:
         return self._count("water_level")
+
+    @property
+    def latest_report(self):
+        """The most recently observed report, or None when there are none."""
+        return max(
+            self._repo.search(),
+            key=lambda row: row["observed_at"],
+            default=None,
+        )
 
     def _count(self, column) -> dict:
         counts = {}
@@ -121,9 +168,18 @@ class ReportViewModel(Observable):
         barangay=None,
     ) -> dict:
         """Save a new report. Returns {field: message}; empty means success."""
+
         user = self._auth.current_user
         if user is None:
             return {"_form": LOGIN_MESSAGE}
+        
+        user = self._auth.current_user
+        if user is None:
+            return {"_form": LOGIN_MESSAGE}
+
+        if self.is_staff:
+            return {"_form": RESIDENT_ONLY}
+
         errors = validate_report(
             location_name,
             latitude,
@@ -136,12 +192,20 @@ class ReportViewModel(Observable):
         )
         if errors:
             return errors
+
         try:
+            latitude, longitude = self._report_coordinates(
+                municipality,
+                barangay,
+                latitude,
+                longitude,
+            )
+
             self._repo.add(
                 user["id"],
                 location_name.strip(),
-                float(latitude),
-                float(longitude),
+                latitude,
+                longitude,
                 observed_at,
                 water_level,
                 description.strip(),
@@ -149,9 +213,11 @@ class ReportViewModel(Observable):
                 municipality or "",
                 barangay or "",
             )
-        except sqlite3.Error:
+
+        except (sqlite3.Error, TypeError, ValueError):
             logger.exception("Could not save report")
             return {"_form": SAVE_ERROR}
+
         self.notify()
         return {}
 
@@ -169,11 +235,15 @@ class ReportViewModel(Observable):
         barangay=None,
     ) -> dict:
         """Change a report. Owners and staff may edit."""
+
         report = self._repo.get(report_id)
+
         if report is None or report["is_deleted"]:
             return {"_form": "That report no longer exists."}
+
         if not self._can_modify(report):
             return {"_form": "You can only edit your own reports."}
+
         errors = validate_report(
             location_name,
             latitude,
@@ -186,12 +256,20 @@ class ReportViewModel(Observable):
         )
         if errors:
             return errors
+
         try:
+            latitude, longitude = self._report_coordinates(
+                municipality,
+                barangay,
+                latitude,
+                longitude,
+            )
+
             self._repo.update(
                 report_id,
                 location_name.strip(),
-                float(latitude),
-                float(longitude),
+                latitude,
+                longitude,
                 observed_at,
                 water_level,
                 description.strip(),
@@ -199,55 +277,75 @@ class ReportViewModel(Observable):
                 municipality or "",
                 barangay or "",
             )
-        except sqlite3.Error:
+
+        except (sqlite3.Error, TypeError, ValueError):
             logger.exception("Could not update report")
             return {"_form": SAVE_ERROR}
+
         self.notify()
         return {}
 
     def delete_report(self, report_id) -> str | None:
         """Soft-delete a report. Returns None on success or an error message."""
+
         report = self._repo.get(report_id)
+
         if report is None or report["is_deleted"]:
             return "That report no longer exists."
+
         if not self._can_modify(report):
             return "You can only delete your own reports."
+
         try:
             self._repo.set_deleted(report_id, True)
         except sqlite3.Error:
             logger.exception("Could not delete report")
             return SAVE_ERROR
+
         self._undo_stack.append(("delete", report_id, None))
         self.notify()
         return None
 
     def change_status(self, report_id, new_status, note=None) -> str | None:
         """Move a report through the workflow. Staff only."""
+
         if not self.is_staff:
             return STAFF_ONLY
+
         report = self._repo.get(report_id)
+
         if report is None or report["is_deleted"]:
             return "That report no longer exists."
+
         old_status = report["status"]
+
         if not can_transition(old_status, new_status):
             return f"A {old_status} report cannot become {new_status}."
+
         try:
             self._repo.update_status(report_id, new_status)
             self._repo.add_action(
-                report_id, self._auth.current_user["id"], new_status, note
+                report_id,
+                self._auth.current_user["id"],
+                new_status,
+                note,
             )
         except sqlite3.Error:
             logger.exception("Could not change status")
             return SAVE_ERROR
+
         self._undo_stack.append(("status", report_id, old_status))
         self.notify()
         return None
 
     def undo(self) -> str | None:
         """Reverse the last delete or status change, in the database too."""
+
         if not self._undo_stack:
             return "Nothing to undo."
+
         kind, report_id, previous = self._undo_stack.pop()
+
         try:
             if kind == "delete":
                 self._repo.set_deleted(report_id, False)
@@ -262,6 +360,7 @@ class ReportViewModel(Observable):
         except sqlite3.Error:
             logger.exception("Could not undo")
             return SAVE_ERROR
+
         self.notify()
         return None
 

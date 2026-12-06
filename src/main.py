@@ -11,20 +11,36 @@ from data.database import connect, init_db
 from data.report_repository import ReportRepository
 from data.user_repository import UserRepository
 from logging_setup import setup_logging
-from theme import BREAKPOINT, FONTS, MAX_CONTENT_WIDTH, build_theme
+from theme import (
+    BREAKPOINT,
+    FONTS,
+    MAX_CONTENT_WIDTH,
+    build_theme,
+    nav_color,
+    set_dark,
+    themed_background,
+)
 from viewmodels.advisory_viewmodel import AdvisoryViewModel
 from viewmodels.auth_viewmodel import AuthViewModel
 from viewmodels.report_viewmodel import ReportViewModel
+from viewmodels.user_admin_viewmodel import UserAdminViewModel
 from views.about_view import build_about_view  # ABOUT
 from views.advisories_view import build_advisories_view
 from views.dashboard_view import build_dashboard_view
 from views.greeting_view import build_greeting_view
+from views.hotlines_view import build_hotlines_view
 from views.login_view import build_login_view
 from views.maps_view import build_maps_view
 from views.profile_view import build_profile_view
 from views.register_view import build_register_view
+from views.report_detail_view import build_report_detail_view
 from views.reports_view import build_reports_view
+from views.review_queue_view import build_review_queue_view
 from views.splash_view import build_splash_view
+from views.post_advisory_view import build_post_advisory_view
+from views.staff_home_view import build_staff_home_view
+from views.staff_ui import CLOSED, time_ago
+from views.users_view import build_users_view
 
 logger = logging.getLogger(__name__)
 
@@ -71,15 +87,26 @@ def main(page: ft.Page):
 
     page.on_disconnect = close_database
 
-    auth_vm = AuthViewModel(UserRepository(conn))
+    user_repo = UserRepository(conn)
+    auth_vm = AuthViewModel(user_repo)
 
     report_repo = ReportRepository(conn)
     report_vm = ReportViewModel(report_repo, auth_vm)
-    advisory_vm = AdvisoryViewModel(AdvisoryRepository(conn), auth_vm)
+    advisory_repo = AdvisoryRepository(conn)
+    advisory_vm = AdvisoryViewModel(advisory_repo, auth_vm)
+    user_admin_vm = UserAdminViewModel(user_repo, auth_vm)
+
+    def name_of(user_id) -> str:
+        """Display name for a user id (used on report cards and history)."""
+        row = user_repo.get(user_id)
+        if row is None:
+            return "Unknown"
+        return row["full_name"] or row["username"]
 
     # 3. Page settings
     page.title = APP_NAME
     page.theme = build_theme()
+    page.dark_theme = build_theme()
     page.theme_mode = ft.ThemeMode.LIGHT
     page.padding = 0
     page.fonts = FONTS
@@ -88,8 +115,14 @@ def main(page: ft.Page):
         "tab": 0,
         "about": False,  # ABOUT
         "advisories": False,
+        "hotlines": False,
+        "review": None,  # None, "queue" or "detail" (staff and admin Home)
+        "queue_tab": "pending",  # tab the review queue opens on
+        "report_id": None,  # which report the detail screen shows
+        "users": False,  # admin Users screen
+        "post_advisory": False,  # staff and admin Post advisory form
         "wide": None,  # layout last drawn: True = rail, False = bottom bar
-        "in_app": False,  # True only while the main tabs are on screen    
+        "in_app": False,  # True only while the main tabs are on screen
     }
 
     # 4. Registration screen
@@ -98,10 +131,12 @@ def main(page: ft.Page):
         page.navigation_bar = None
         page.clean()
         page.add(
-            build_register_view(
-                auth_vm,
-                on_done=registered,
-                on_back=lambda e: show_login(),
+            themed_background(
+                build_register_view(
+                    auth_vm,
+                    on_done=registered,
+                    on_back=lambda e: show_login(),
+                )
             )
         )
         page.update()
@@ -115,9 +150,17 @@ def main(page: ft.Page):
     # 5. Logout
     def log_out(e):
         auth_vm.logout()
+        # The login screens are light-only, so go back to light mode.
+        page.theme_mode = ft.ThemeMode.LIGHT
+        set_dark(False)
         state["tab"] = 0
         state["about"] = False  # ABOUT
         state["advisories"] = False
+        state["hotlines"] = False
+        state["review"] = None
+        state["report_id"] = None
+        state["users"] = False
+        state["post_advisory"] = False
 
         logger.info("User logged out.")
         show_login()
@@ -140,6 +183,118 @@ def main(page: ft.Page):
         state["advisories"] = False
         render_app()
 
+    def go_reports(e):
+        state["tab"] = 2
+        state["about"] = False
+        state["advisories"] = False
+        state["hotlines"] = False
+        state["review"] = None
+        state["users"] = False
+        state["post_advisory"] = False
+        render_app()
+
+    def go_home(e):
+        state["tab"] = 0
+        state["about"] = False
+        state["advisories"] = False
+        state["hotlines"] = False
+        state["review"] = None
+        state["users"] = False
+        state["post_advisory"] = False
+        render_app()
+
+    def open_hotlines(e):
+        state["hotlines"] = True
+        render_app()
+
+    def close_hotlines(e):
+        state["hotlines"] = False
+        render_app()
+
+    # 7b. Review queue and report detail (staff and admin)
+    def open_queue(e=None):
+        state["review"] = "queue"
+        render_app()
+
+    def queue_at(tab):
+        """Open the review queue on a given tab (pending, verified, ...)."""
+
+        def handler(e=None):
+            state["queue_tab"] = tab
+            open_queue()
+
+        return handler
+
+    def close_review(e=None):
+        state["review"] = None
+        render_app()
+
+    def open_users(e=None):
+        state["users"] = True
+        render_app()
+
+    def close_users(e=None):
+        state["users"] = False
+        render_app()
+
+    def open_post_advisory(e=None):
+        state["post_advisory"] = True
+        render_app()
+
+    def close_post_advisory(e=None):
+        state["post_advisory"] = False
+        render_app()
+
+    def view_all_advisories(e=None):
+        state["post_advisory"] = False
+        state["advisories"] = True
+        render_app()
+
+    def open_detail(report_id):
+        state["review"] = "detail"
+        state["report_id"] = report_id
+        render_app()
+
+    def coming_soon(name):
+        def handler(e=None):
+            page.show_dialog(
+                ft.SnackBar(content=ft.Text(f"{name} is coming next."))
+            )
+
+        return handler
+
+    def home_stats():
+        """Numbers for the staff and admin Home."""
+        users = {"resident": 0, "staff": 0, "admin": 0}
+        for row in conn.execute(
+            "SELECT role, COUNT(*) AS n FROM users GROUP BY role"
+        ):
+            users[row["role"]] = row["n"]
+
+        rows = report_repo.search()
+        pending = [r for r in rows if r["status"] not in CLOSED]
+        stats = {
+            "pending": len(pending),
+            "community": len(pending),
+            "verified": sum(1 for r in rows if r["status"] == "verified"),
+            "advisories": advisory_repo.count_live(),
+            "reports": len(rows),
+            "users": users,
+        }
+
+        oldest = None
+        if pending:
+            r = min(pending, key=lambda x: x["observed_at"])
+            oldest = {
+                "id": r["id"],
+                "name": name_of(r["user_id"]),
+                "municipality": r["municipality"],
+                "description": r["description"],
+                "level": r["water_level"],
+                "age": time_ago(r["observed_at"]),
+            }
+        return stats, oldest
+
     # 8. Main tab content
     def tab_content(index):
         user = auth_vm.current_user
@@ -150,22 +305,69 @@ def main(page: ft.Page):
         title = TABS[index][0]
 
         if title == "Home":
+            if state["hotlines"]:
+                return build_hotlines_view(close_hotlines)
             if state["advisories"]:
                 return build_advisories_view(
                     page, advisory_vm, user, close_advisories
                 )
-            return build_dashboard_view(auth_vm, report_vm, open_advisories)
+            if user["role"] in ("staff", "admin"):
+                if state["post_advisory"]:
+                    return build_post_advisory_view(
+                        page, advisory_vm, close_post_advisory, view_all_advisories
+                    )
+                if state["users"] and user["role"] == "admin":
+                    return build_users_view(
+                        page, user_admin_vm, user["id"], close_users
+                    )
+                if state["review"] == "queue":
+                    return build_review_queue_view(
+                        report_vm,
+                        report_repo.search,
+                        name_of,
+                        close_review,
+                        open_detail,
+                        state["queue_tab"],
+                    )
+                if state["review"] == "detail":
+                    return build_report_detail_view(
+                        report_vm,
+                        report_repo,
+                        name_of,
+                        state["report_id"],
+                        lambda e: open_queue(),
+                        render_app,
+                    )
+                stats, oldest = home_stats()
+                return build_staff_home_view(
+                    user,
+                    stats,
+                    oldest,
+                    on_open_queue=queue_at("pending"),
+                    on_post_advisory=open_post_advisory,
+                    on_manage_users=open_users,
+                    on_review=lambda r: open_detail(r["id"]),
+                    on_community=queue_at("pending"),
+                    on_verified=queue_at("verified"),
+                    on_advisories=open_advisories,
+                )
+            return build_dashboard_view(
+                auth_vm, report_vm, open_advisories, go_reports, open_hotlines
+            )
 
         if title == "Maps":
             return build_maps_view(page, report_vm)
 
         if title == "Reports":
-            return build_reports_view(page, report_vm)
+            return build_reports_view(page, report_vm, go_home)
 
         if title == "Profile":
             if state["about"]:
                 return build_about_view(close_about)
-            return build_profile_view(page, auth_vm, open_about, log_out)
+            # render_app is passed so the dark mode switch redraws the app
+            return build_profile_view(
+                page, auth_vm, open_about, log_out, render_app
+            )
 
     # 9. Navigation handler (shared by the bottom bar and the side rail)
     def on_tab_change(e):
@@ -175,6 +377,10 @@ def main(page: ft.Page):
             state["tab"] = selected_index
             state["about"] = False  # ABOUT
             state["advisories"] = False
+            state["hotlines"] = False
+            state["review"] = None
+            state["users"] = False
+            state["post_advisory"] = False
             render_app()
 
     # 10. Responsive helper
@@ -187,6 +393,9 @@ def main(page: ft.Page):
         if not auth_vm.is_logged_in:
             return
 
+        # Tell the shared palette (theme.py) whether to draw light or dark.
+        set_dark(page.theme_mode == ft.ThemeMode.DARK)
+
         page.clean()
         wide = is_wide()
         state["wide"] = wide
@@ -194,7 +403,9 @@ def main(page: ft.Page):
 
         body = ft.Container(
             content=tab_content(state["tab"]),
-            padding=20,
+            padding=0
+            if state["tab"] == 0 and not state["advisories"] and not state["hotlines"]
+            else 20,
             width=MAX_CONTENT_WIDTH if wide else None,
             expand=not wide,
         )
@@ -205,6 +416,7 @@ def main(page: ft.Page):
             rail = ft.NavigationRail(
                 selected_index=state["tab"],
                 label_type=ft.NavigationRailLabelType.ALL,
+                bgcolor=ft.Colors.with_opacity(0.85, nav_color()),
                 destinations=[
                     ft.NavigationRailDestination(icon=icon, label=label)
                     for label, icon in TABS
@@ -218,24 +430,26 @@ def main(page: ft.Page):
                 expand=True,
             )
             page.add(
-                ft.Row(
-                    controls=[rail, ft.VerticalDivider(width=1), centered],
-                    expand=True,
+                themed_background(
+                    ft.Row(
+                        controls=[rail, ft.VerticalDivider(width=1), centered],
+                        expand=True,
+                    )
                 )
             )
         else:
             # Phone: bottom navigation bar, content fills the width
             page.navigation_bar = ft.NavigationBar(
                 selected_index=state["tab"],
+                bgcolor=nav_color(),
+                indicator_color=ft.Colors.TRANSPARENT,
                 destinations=[
-                    ft.NavigationBarDestination(icon=icon, label=label)
+                    ft.NavigationBarDestination(icon=icon, label=label.upper())
                     for label, icon in TABS
                 ],
                 on_change=on_tab_change,
             )
-            page.add(body)
-
-        page.update()
+            page.add(themed_background(body))
 
     # 12. Greeting screen (shown after every sign-in)
     def first_name() -> str:
@@ -251,7 +465,12 @@ def main(page: ft.Page):
         state["in_app"] = False
         page.navigation_bar = None
         page.clean()
-        page.add(build_greeting_view(first_name(), on_start=render_app))
+        page.add(
+            themed_background(
+                build_greeting_view(first_name(), on_start=render_app, page=page),
+                decor=False,
+            )
+        )
         page.update()
 
     # 13. Splash screen (shown once, when the app starts)
@@ -259,7 +478,7 @@ def main(page: ft.Page):
         state["in_app"] = False
         page.navigation_bar = None
         page.clean()
-        page.add(build_splash_view(on_start=show_login))
+        page.add(build_splash_view(on_start=show_login, page_width=page.width))
         page.update()
 
     # 14. Login screen: a successful sign-in goes to the greeting
@@ -268,10 +487,12 @@ def main(page: ft.Page):
         page.navigation_bar = None
         page.clean()
         page.add(
-            build_login_view(
-                auth_vm,
-                show_greeting,
-                show_register,
+            themed_background(
+                build_login_view(
+                    auth_vm,
+                    show_greeting,
+                    show_register,
+                )
             )
         )
         page.update()

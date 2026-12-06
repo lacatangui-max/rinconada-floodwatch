@@ -114,6 +114,51 @@ class AuthViewModel(Observable):
         self.notify()
         return None
 
+    def update_profile(self, username, full_name, municipality, barangay) -> dict:
+        """Let the logged-in user edit their own info. Returns {field: message}."""
+        user = self.current_user
+        if user is None:
+            return {"_form": "You must be logged in to edit your info."}
+
+        username = (username or "").strip()
+        full_name = (full_name or "").strip()
+        municipality = (municipality or "").strip()
+        barangay = (barangay or "").strip()
+
+        errors = {}
+        try:
+            if username != user["username"]:
+                errors.update(validate_contact(username))
+                if not errors and self._users.username_exists(username):
+                    errors["username"] = "That email or phone number is already in use."
+
+            current = {
+                "municipality": user["municipality"] or "",
+                "barangay": user["barangay"] or "",
+            }
+            new = {"municipality": municipality, "barangay": barangay}
+            profile_errors = validate_profile(
+                full_name=full_name, municipality=municipality, barangay=barangay
+            )
+            for field, message in profile_errors.items():
+                # Don't block saving a name or contact change because of an
+                # old location value the user did not touch.
+                if field in current and current[field] == new[field]:
+                    continue
+                errors.setdefault(field, message)
+            if errors:
+                return errors
+
+            self._users.update_profile(
+                user["id"], username, full_name, municipality, barangay
+            )
+            self.current_user = self._users.get(user["id"])
+        except sqlite3.Error:
+            logger.exception("Could not update profile")
+            return {"_form": DB_ERROR}
+
+        self.notify()
+        return {}
 
     def logout(self) -> None:
         self.current_user = None

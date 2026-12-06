@@ -3,7 +3,7 @@ from constants import MUNICIPALITIES, WATER_LEVEL_LABELS
 
 def test_bula_is_included():
     assert "Bula" in MUNICIPALITIES
-    assert len(MUNICIPALITIES) == 6
+    assert len(MUNICIPALITIES) == 7
 
 
 def test_water_levels_run_from_ankle_to_neck():
