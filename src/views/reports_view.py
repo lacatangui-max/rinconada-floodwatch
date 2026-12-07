@@ -88,6 +88,7 @@ def build_reports_view(
     page: ft.Page,
     report_vm,
     on_back=None,
+    default_municipality=None,
 ) -> ft.Control:
     """Build the community flood reports screen."""
 
@@ -160,6 +161,12 @@ def build_reports_view(
     # Support both Flet dropdown selection event styles.
     municipality_field.on_change = on_municipality_change
     municipality_field.on_select = on_municipality_change
+
+    # Start the form on the user's saved default municipality, if any.
+    # Staff have no form, so this only matters for residents.
+    if default_municipality in MUNICIPALITIES:
+        municipality_field.value = default_municipality
+        load_barangays(default_municipality)
 
     # ---------------------------------------------------------
     # FLOOD LEVEL SELECTION
@@ -310,10 +317,14 @@ def build_reports_view(
         """Reset all report form fields."""
         editing["report"] = None
 
-        municipality_field.value = None
+        municipality_field.value = (
+            default_municipality
+            if default_municipality in MUNICIPALITIES
+            else None
+        )
         municipality_field.error_text = None
 
-        load_barangays(None)
+        load_barangays(municipality_field.value)
         barangay_field.error_text = None
 
         selected_level["value"] = None

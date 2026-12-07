@@ -9,6 +9,7 @@ from data.advisory_repository import AdvisoryRepository
 from data.data_folder import get_db_path
 from data.database import connect, init_db
 from data.report_repository import ReportRepository
+from data.settings_repository import SettingsRepository
 from data.user_repository import UserRepository
 from logging_setup import setup_logging
 from theme import (
@@ -23,6 +24,7 @@ from theme import (
 from viewmodels.advisory_viewmodel import AdvisoryViewModel
 from viewmodels.auth_viewmodel import AuthViewModel
 from viewmodels.report_viewmodel import ReportViewModel
+from viewmodels.settings_viewmodel import SettingsViewModel
 from viewmodels.user_admin_viewmodel import UserAdminViewModel
 from views.about_view import build_about_view  # ABOUT
 from views.advisories_view import build_advisories_view
@@ -90,6 +92,8 @@ def main(page: ft.Page):
 
     user_repo = UserRepository(conn)
     auth_vm = AuthViewModel(user_repo)
+    settings_repo = SettingsRepository(conn)
+    settings_vm = SettingsViewModel(settings_repo, auth_vm)
 
     report_repo = ReportRepository(conn)
     report_vm = ReportViewModel(report_repo, auth_vm)
@@ -360,14 +364,16 @@ def main(page: ft.Page):
             return build_maps_view(page, report_vm)
 
         if title == "Reports":
-            return build_reports_view(page, report_vm, go_home)
+            return build_reports_view(
+                page, report_vm, go_home, settings_vm.default_municipality()
+            )
 
         if title == "Profile":
             if state["about"]:
                 return build_about_view(close_about)
             # render_app is passed so the dark mode switch redraws the app
             return build_profile_view(
-                page, auth_vm, open_about, log_out, render_app
+                page, auth_vm, settings_vm, open_about, log_out, render_app
             )
 
     # 9. Navigation handler (shared by the bottom bar and the side rail)
@@ -452,6 +458,12 @@ def main(page: ft.Page):
             )
             page.add(themed_background(body))
 
+    def enter_app():
+        """Apply the user's saved theme, then show the main tabs."""
+        dark = settings_vm.dark_mode()
+        page.theme_mode = ft.ThemeMode.DARK if dark else ft.ThemeMode.LIGHT
+        render_app()
+
     # 12. Greeting screen (shown after every sign-in)
     def first_name() -> str:
         user = auth_vm.current_user
@@ -468,7 +480,7 @@ def main(page: ft.Page):
         page.clean()
         page.add(
             themed_background(
-                build_greeting_view(first_name(), on_start=render_app, page=page),
+            build_greeting_view(first_name(), on_start=enter_app, page=page),
                 decor=False,
             )
         )
