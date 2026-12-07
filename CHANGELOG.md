@@ -7,7 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.0.0] - [YYYY-MM-DD: the day you tag]
+## [1.0.1] - 2026-12-07
+
+### Added
+- `LiveBindings` helper so views subscribe to a ViewModel while they are on
+  screen and the app drops those subscriptions before every redraw.
+- Tests for `LiveBindings` and for subscribers being notified after a status
+  change and an undo (202 automated tests in total).
+
+### Changed
+- The Home dashboard (counts, chart and latest report), the Reports list and
+  the staff Review queue now subscribe to the shared report state and update
+  automatically.
+- The login screen's "forgot password" message now says to contact the
+  barangay administrator, matching what the app can do.
+
+### Removed
+- The manual refresh button on the Reports screen.
+- The photo placeholder on the staff report detail screen. Photo upload is no
+  longer part of the planned scope.
+
+## [1.0.0] - 2026-12-07
 
 ### Added
 - SQLite schema with users, reports, review actions, advisories and settings
@@ -25,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Staff review workflow, official advisories by municipality, and staff and
   admin Home screens.
 - Logging to a file in the user data folder.
-- [N] automated pytest tests, Ruff linting and a GitHub Actions workflow.
+- 199 automated pytest tests, Ruff linting and a GitHub Actions workflow.
 
 ### Changed
 - Home statistics moved out of `main.py` into a ViewModel and repository.
@@ -44,5 +64,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `promote_admin.py`, which pointed at a developer's local folder; the
   first-run screen replaces it.
 
-[Unreleased]: https://github.com/lacatangui-max/rinconada-floodwatch/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/lacatangui-max/rinconada-floodwatch/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/lacatangui-max/rinconada-floodwatch/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/lacatangui-max/rinconada-floodwatch/releases/tag/v1.0.0
