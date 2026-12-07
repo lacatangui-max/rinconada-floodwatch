@@ -21,6 +21,7 @@ CS 3110 SRS).
 ## Features
 
 **Integration option chosen: State Option** (advanced state management).
+ST1 to ST5 are implemented.
 
 - **Accounts and roles:** sign in with email or phone number; residents can
   register; passwords are hashed (PBKDF2-HMAC SHA-256 with a random salt). The
@@ -28,6 +29,9 @@ CS 3110 SRS).
   staff.
 - **Flood reports:** residents submit, search, filter, edit and delete their
   own reports. Reports link to users through a foreign key.
+- **Shared state (ST1):** the Home dashboard, the Reports list and the staff
+  Review queue subscribe to the shared report ViewModel and update
+  automatically, with no manual refresh button.
 - **Review workflow (ST2):** Submitted, Under Review, Verified, Rejected and
   Archived, with allowed transitions enforced in the ViewModel and covered by
   tests. Invalid transitions are refused with a message.
@@ -48,20 +52,20 @@ CS 3110 SRS).
 
 ## Download and install
 
-1. Open the [v1.0.0 release page](https://github.com/lacatangui-max/rinconada-floodwatch/releases/tag/v1.0.0).
-2. Download `[PACKAGE FILE NAME].zip` and `SHA256SUMS.txt`.
+1. Open the [v1.0.1 release page](https://github.com/lacatangui-max/rinconada-floodwatch/releases/tag/v1.0.1).
+2. Download `RinconadaFloodWatch-1.0.1-windows.zip` and `SHA256SUMS.txt`.
 3. **Check the checksum** (PowerShell):
    ```powershell
-   Get-FileHash .\[PACKAGE FILE NAME].zip -Algorithm SHA256
+   Get-FileHash .\RinconadaFloodWatch-1.0.1-windows.zip -Algorithm SHA256
    ```
    The hash must match the line in `SHA256SUMS.txt`. A mismatch means the file
    was damaged or altered; do not run it.
-4. Unzip the package and run `[EXE FILE NAME]`.
+4. Unzip the package and run `RinconadaFloodWatch.exe`.
 5. On the first launch, create the administrator account. Then register a
    resident account and promote it to staff from **Users** to try every role.
 
-**System requirements:** [Windows 10 or 11, 64-bit; no Python needed; about
-[N] MB of disk space]. The map needs an internet connection for its tiles.
+**System requirements:** Windows 10 or 11, 64-bit; no Python needed; about
+150 MB of free disk space. The map needs an internet connection for its tiles.
 
 **Report a bug:** open an issue at
 <https://github.com/lacatangui-max/rinconada-floodwatch/issues>.
@@ -98,7 +102,7 @@ The app does not use a `.env` file, so there is nothing else to configure.
 ## Run from source
 
 ```bash
-flet run
+flet run src/main.py
 ```
 
 The database is created on first run. Use the first-run screen to create the
@@ -112,18 +116,31 @@ pytest
 pytest --cov=src/data --cov=src/viewmodels --cov-report=term-missing
 ```
 
-Latest results: **[N] tests passing**, coverage of the ViewModel and
-repository modules **[X]%**, `ruff check .` clean. Tests never open a window
+Latest results: **202 tests passing** (1 skipped), coverage of the ViewModel
+and repository modules **93%**, `ruff check .` clean. Tests never open a window
 and use a temporary SQLite database. The coverage report prints in the
 terminal.
 
 ## Build the package
 
+PyInstaller 6.22.3 is pinned in `requirements.txt` and is used by `flet pack`.
+
 ```powershell
-[PASTE THE EXACT flet build / flet pack COMMAND YOU USED]
+flet pack src/main.py `
+    --name RinconadaFloodWatch `
+    --product-name "Rinconada FloodWatch" `
+    --product-version 1.0.1 `
+    --file-version 1.0.1.0 `
+    --company-name "Team Bug Busters" `
+    --add-data "src/assets;assets" `
+    --distpath release-build `
+    -y
 ```
 
-Built on [Windows 11, Python 3.1x, Flet 0.86.5] from the `v1.0.0` tag.
+The executable is written to `release-build\RinconadaFloodWatch.exe`. It is
+zipped as `RinconadaFloodWatch-1.0.1-windows.zip` for the release page.
+
+Built on Windows 11, Python 3.14, Flet 0.86.5 from the `v1.0.1` tag.
 
 ## Architecture
 
@@ -170,62 +187,78 @@ A feature is done when:
 2. The rule lives in a ViewModel and the SQL in a repository.
 3. It has pytest tests, and `ruff check .` and `pytest` pass.
 4. Public classes and functions have docstrings.
-5. The pull request is reviewed and approved by another member, and CI is
-   green.
+5. The pull request is reviewed by another member where possible, and CI is
+   green before it is merged.
 
 Workflow: branch from `main` using `feat/<name>`, `fix/<name>`, `docs/<name>`
 or `test/<name>`; commit with Conventional Commits (`feat(scope): summary`);
-open a pull request; another member reviews it; the reviewer or a second
-member merges. No direct commits to `main` except the final README-only
-commit that adds the video link.
+open a pull request; ask another member to review it; merge when CI is green.
+No direct commits to `main` except the final README-only commit that adds the
+video link.
 
 ## Team
 
 | Member | Role | Features owned |
 | --- | --- | --- |
-| Antoinitte E. Hernandez | Requirements Engineer & UI/UX Lead | [FILL IN: e.g. design of the screens, which views she implemented, README screenshots] |
-| Lai Pauline T. Catangui | Data & Systems Architect | [FILL IN: e.g. database schema, repositories, ViewModels, which features] |
-| Thea Ann S. Pacer | QA & DevOps Lead | [FILL IN: e.g. tests, CI workflow, packaging, release page] |
-
-List only work each member actually did; this must match the Git history and
-the video.
+| Antoinitte E. Hernandez | Requirements Engineer & UI/UX Lead | Figma design of the screens, theme and layouts; README screenshots (phone and desktop width); reviewed and merged the navigation shell (PR #16). |
+| Lai Pauline T. Catangui | Data & Systems Architect | Database schema and data folder helper; user, report, advisory and settings repositories; ViewModels (authentication, reports, advisories, user administration, preferences, home statistics); password hashing, validation, review status workflow and undo; first-run administrator setup; saved preferences; home dashboard chart; shared-state live views; screens, theme and responsive layout; tests, CI workflow and packaging. |
+| Thea Ann S. Pacer | QA & DevOps Lead | Manual testing of every user role (resident, staff, administrator) and clean-machine testing of the release; reviewed and merged the UI theme (PR #15), first-run administrator (PR #17), pinned requirements (PR #22), app metadata (PR #23) and CI-from-requirements (PR #24) pull requests. |
 
 ## Credits, license and AI use disclosure
 
-**License:** [MIT], see `LICENSE`.
+**License:** MIT, see `LICENSE`.
 
-**Libraries:** Flet, flet-map, flet-charts (Apache-2.0); httpx (BSD-3-Clause);
-pytest, pytest-cov and Ruff (MIT). Map tiles and data: © OpenStreetMap
-contributors (ODbL).
+**Libraries:** Flet, flet-map, flet-charts (Apache-2.0); PyInstaller (GPL-2.0
+with bootloader exception); pytest, pytest-cov and Ruff (MIT). Map tiles and
+data: © OpenStreetMap contributors (ODbL).
 
 **Fonts** (bundled in `src/assets/fonts/`, SIL Open Font License 1.1):
 Irish Grover, Angkor, Aoboshi One, Arapey, Baloo Bhaina 2 and Inter.
 
-**Images and icons:** [LIST the source and license of the background images
-and the app icon, or state that the team made them].
+**Images and icons:** The app icon and logo were designed by the team in
+Figma and edited in Canva. The app has no other bundled images.
 
 **AI use disclosure:**
 
-- **Tool:** Claude (Anthropic), used through claude.ai. [ADD any other AI tool, or write "No other AI tools were used."]
+- **Tool:** Claude (Anthropic), used through claude.ai. No other AI tools were
+  used.
 - **Used for:**
-  - [Code: list every feature or file where Claude wrote or changed code, for example: screen layouts and styling, repositories, ViewModels, tests, CI, the first-run administrator setup, saved preferences, the reports-by-level chart, home statistics, staff undo.]
-  - [Review: reviewing the project against the CCCS 106 requirements, finding bugs and gaps.]
-  - [Documents: drafting parts of the README and CHANGELOG, and reviewing the CS 3110 concept paper.]
-- **What the team wrote or decided ourselves:** [for example the system idea, the design in Figma, the choice of State Option, the data model, the testing, and the final decisions on every change.]
-- **How the team verified it:** every suggestion was read and adapted by a team member, covered by pytest tests, checked with `ruff check .`, run by hand in the app, and reviewed in pull requests. Every member can explain the code she owns.
+  - Code: Claude wrote or changed code in the following parts of the project,
+    which the team then reviewed and adapted: screen layouts and styling,
+    repositories, ViewModels, tests, the CI workflow, the first-run
+    administrator setup, saved preferences, the reports-by-level chart, home
+    statistics, staff undo and the live view updates (shared state).
+  - Review: Claude reviewed the repository against the CCCS 106 requirements
+    and rubric. It ran `ruff` and `pytest` with coverage, checked the MVVM
+    separation, SQL safety, tag, checksums and README, and listed the gaps for
+    the team to fix.
+  - Documents: Claude drafted or edited parts of the README and CHANGELOG (the
+    install steps, the build command, system requirements, test results, the
+    credits and the Team table wording) and compared the CS 3110 concept paper
+    with the app's scope. The team checked every statement against the
+    repository and Git history before keeping it.
+- **What the team wrote or decided ourselves:** the system idea and scope (the
+  CS 3110 concept paper), the Figma design of the screens and the app logo
+  (made in Figma and edited in Canva), the choice of the State Option, the
+  manual testing of every user role and of the release, and the final decision
+  on every change.
+- **How the team verified it:** every suggestion was read and adapted by a team
+  member, covered by pytest tests, checked with `ruff check .`, run by hand in
+  the app, and reviewed in pull requests where possible. Every member can
+  explain the code she owns.
 
 ## Known limitations
 
-- Residents cannot attach photos from the report form yet. The database has a
-  photo field and the staff detail view shows a photo when one exists.
+- There is no photo upload. Residents cannot attach photos to a report.
 - Report coordinates come from a barangay lookup table, not the device's
   location.
-- Shared state (ST1) is partial: ViewModels expose an observable state, but
-  most screens still redraw through `render_app()` instead of subscribing, and
-  the Reports screen keeps a refresh button.
+- Only the Home dashboard, the Reports list and the staff Review queue update
+  automatically from the shared state. Advisories, Users, Maps and the staff
+  Home screen still redraw through `render_app()`.
 - Undo covers report deletion and status changes only, not advisory hide/show
   or user deactivation.
 - Data is local to each installation; there is no cloud sync.
-- Passwords can be reset only by asking staff or an administrator.
+- There is no in-app password reset. Residents who forget their password must
+  contact their barangay administrator, who can create a new account for them.
 - The map needs an internet connection to load tiles.
-- Only a Windows package is provided. [EDIT to match what you built.]
+- Only a Windows package is provided.

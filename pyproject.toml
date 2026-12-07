@@ -1,6 +1,6 @@
 [project]
 name = "rinconada-floodwatch"
-version = "1.0.0"
+version = "1.0.1"
 description = "Community-based flood reporting and information mapping app"
 requires-python = ">=3.12"
 dependencies = [
