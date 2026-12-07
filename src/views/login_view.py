@@ -97,7 +97,7 @@ def build_login_view(auth_vm, on_success, on_register) -> ft.Control:
                 alignment=ft.MainAxisAlignment.CENTER,
             ),
             ft.Text(
-                "Forgot your password? Ask your barangay staff or an administrator.",
+                "Forgot your password? Contact your barangay administrator.",
                 font_family=BODY_FONT,
                 size=12,
                 color=ft.Colors.with_opacity(0.7, SPLASH_NAVY),

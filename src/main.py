@@ -24,6 +24,7 @@ from theme import (
 from viewmodels.advisory_viewmodel import AdvisoryViewModel
 from viewmodels.auth_viewmodel import AuthViewModel
 from viewmodels.home_stats_viewmodel import HomeStatsViewModel
+from viewmodels.observable import LiveBindings
 from viewmodels.report_viewmodel import ReportViewModel
 from viewmodels.settings_viewmodel import SettingsViewModel
 from viewmodels.user_admin_viewmodel import UserAdminViewModel
@@ -121,6 +122,16 @@ def main(page: ft.Page):
     page.padding = 0
     page.fonts = FONTS
 
+    # Views subscribe to ViewModels through this object while they are on
+    # screen. clear_page() drops those subscriptions before every redraw, so a
+    # view that is gone never receives updates.
+    live_bindings = LiveBindings()
+
+    def clear_page():
+        """Drop old view subscriptions, then clear the page."""
+        live_bindings.clear()
+        page.clean()
+
     state = {
         "tab": 0,
         "about": False,  # ABOUT
@@ -141,7 +152,7 @@ def main(page: ft.Page):
     def show_register():
         state["in_app"] = False
         page.navigation_bar = None
-        page.clean()
+        clear_page()
         page.add(
             themed_background(
                 build_register_view(
@@ -308,6 +319,7 @@ def main(page: ft.Page):
                         close_review,
                         open_detail,
                         state["queue_tab"],
+                        live_bindings,
                     )
                 if state["review"] == "detail":
                     return build_report_detail_view(
@@ -332,7 +344,12 @@ def main(page: ft.Page):
                     on_advisories=open_advisories,
                 )
             return build_dashboard_view(
-                auth_vm, report_vm, open_advisories, go_reports, open_hotlines
+                auth_vm,
+                report_vm,
+                open_advisories,
+                go_reports,
+                open_hotlines,
+                live_bindings,
             )
 
         if title == "Maps":
@@ -340,7 +357,11 @@ def main(page: ft.Page):
 
         if title == "Reports":
             return build_reports_view(
-                page, report_vm, go_home, settings_vm.default_municipality()
+                page,
+                report_vm,
+                go_home,
+                settings_vm.default_municipality(),
+                live_bindings,
             )
 
         if title == "Profile":
@@ -378,7 +399,7 @@ def main(page: ft.Page):
         # Tell the shared palette (theme.py) whether to draw light or dark.
         set_dark(page.theme_mode == ft.ThemeMode.DARK)
 
-        page.clean()
+        clear_page()
         wide = is_wide()
         state["wide"] = wide
         state["in_app"] = True
@@ -452,20 +473,20 @@ def main(page: ft.Page):
     def show_greeting():
         state["in_app"] = False
         page.navigation_bar = None
-        page.clean()
+        clear_page()
         page.add(
             themed_background(
-            build_greeting_view(first_name(), on_start=enter_app, page=page),
+                build_greeting_view(first_name(), on_start=enter_app, page=page),
                 decor=False,
             )
         )
         page.update()
 
-        # 12b. First-run admin setup (only when no administrator exists)
+    # 12b. First-run admin setup (only when no administrator exists)
     def show_first_admin():
         state["in_app"] = False
         page.navigation_bar = None
-        page.clean()
+        clear_page()
         page.add(
             themed_background(
                 build_first_admin_view(auth_vm, on_done=admin_created)
@@ -495,7 +516,7 @@ def main(page: ft.Page):
         state["on_splash"] = True
         state["splash_size"] = logo_size_for(page.width)
         page.navigation_bar = None
-        page.clean()
+        clear_page()
         page.add(build_splash_view(on_start=start_flow, page_width=page.width))
         page.update()
 
@@ -503,7 +524,7 @@ def main(page: ft.Page):
     def show_login():
         state["in_app"] = False
         page.navigation_bar = None
-        page.clean()
+        clear_page()
         page.add(
             themed_background(
                 build_login_view(

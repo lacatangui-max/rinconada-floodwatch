@@ -26,9 +26,19 @@ TABS = [
 
 
 def build_review_queue_view(
-    report_vm, search, name_of, on_back, on_open, start_tab="pending"
+    report_vm,
+    search,
+    name_of,
+    on_back,
+    on_open,
+    start_tab="pending",
+    live=None,
 ) -> ft.Control:
-    """search is report_repo.search; name_of(user_id) returns a display name."""
+    """search is report_repo.search; name_of(user_id) returns a display name.
+
+    When live is given, the queue subscribes to the report ViewModel and
+    redraws itself whenever the shared state changes.
+    """
     f = {
         "tab": start_tab if start_tab in {key for _, key in TABS} else "pending",
         "text": "",
@@ -74,6 +84,13 @@ def build_review_queue_view(
         if mounted["on_page"]:
             list_box.update()
             chips_row.update()
+
+    def on_state_change():
+        """Redraw after the shared report state changed."""
+        # The shared state also notifies on logout; nothing to draw then.
+        if not report_vm._auth.is_logged_in:
+            return
+        refresh()
 
     def tab_chip(label, key):
         selected = f["tab"] == key
@@ -193,6 +210,11 @@ def build_review_queue_view(
     # First fill happens before the view is on the page, so no update() here.
     refresh()
     mounted["on_page"] = True
+
+    # Redraw the queue whenever the shared report state changes. The app drops
+    # this subscription before it redraws the page.
+    if live:
+        live.bind(report_vm, on_state_change)
 
     return ft.Container(
         content=ft.Column(

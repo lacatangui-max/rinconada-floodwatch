@@ -106,6 +106,7 @@ def _level_row(label: str, count: int, biggest: int) -> ft.Control:
         spacing=8,
     )
 
+
 def _levels_table(level_counts: dict) -> ft.Control:
     """Fallback and accessible view: a plain table of counts per level."""
     return ft.DataTable(
@@ -171,6 +172,7 @@ def _levels_visual(level_counts: dict) -> ft.Control:
         )
     except (ImportError, AttributeError, TypeError):
         return _levels_table(level_counts)
+
 
 def _latest_card(report) -> ft.Control:
     """The most recent report with its full details, or a note when none."""
@@ -255,23 +257,17 @@ def _latest_card(report) -> ft.Control:
 
 
 def build_dashboard_view(
-    auth_vm, report_vm, on_advisories, on_report, on_hotlines
+    auth_vm, report_vm, on_advisories, on_report, on_hotlines, live=None
 ) -> ft.Control:
     """Build the Home screen.
 
     on_advisories opens the Advisories screen, on_report opens the Reports
-    tab, and on_hotlines shows the hotline numbers.
+    tab, and on_hotlines shows the hotline numbers. When live is given, the
+    counts, the chart and the latest report subscribe to the report
+    ViewModel and redraw themselves whenever the shared state changes.
     """
     user = auth_vm.current_user
     first_name = (user["full_name"] or user["username"]).split()[0]
-
-    status_counts = report_vm.count_by_status
-    verified = status_counts.get("verified", 0)
-    pending = status_counts.get("submitted", 0) + status_counts.get(
-        "under_review", 0
-    )
-
-    level_counts = report_vm.count_by_water_level
 
     header = ft.Row(
         controls=[
@@ -316,32 +312,69 @@ def build_dashboard_view(
 
         return handler
 
-    stats = ft.Row(
-        controls=[
-            _stat_tile(
-                report_vm.total_reports,
-                "Reports",
-                STAT_RED,
-                STAT_RED,
-                on_click=open_reports(None),
-            ),
-            _stat_tile(
-                verified,
-                "Verified",
-                stat_green(),
-                stat_green(),
-                on_click=open_reports("verified"),
-            ),
-            _stat_tile(
-                pending,
-                "Pending",
-                STAT_BLUE,
-                link_color(),
-                on_click=open_reports("pending"),
-            ),
-        ],
-        spacing=12,
-    )
+    def build_stats() -> ft.Control:
+        """Return the three count tiles from the current shared state."""
+        counts = report_vm.count_by_status
+        verified = counts.get("verified", 0)
+        pending = counts.get("submitted", 0) + counts.get("under_review", 0)
+        return ft.Row(
+            controls=[
+                _stat_tile(
+                    report_vm.total_reports,
+                    "Reports",
+                    STAT_RED,
+                    STAT_RED,
+                    on_click=open_reports(None),
+                ),
+                _stat_tile(
+                    verified,
+                    "Verified",
+                    stat_green(),
+                    stat_green(),
+                    on_click=open_reports("verified"),
+                ),
+                _stat_tile(
+                    pending,
+                    "Pending",
+                    STAT_BLUE,
+                    link_color(),
+                    on_click=open_reports("pending"),
+                ),
+            ],
+            spacing=12,
+        )
+
+    def build_levels_card() -> ft.Control:
+        """Return the reports-by-level card from the current shared state."""
+        return _card(
+            ft.Column(
+                controls=[
+                    ft.Text(
+                        "Reports by level", font_family=DISPLAY_FONT, size=20
+                    ),
+                    _levels_visual(report_vm.count_by_water_level),
+                ],
+                spacing=6,
+            )
+        )
+
+    # Containers hold the live parts, so only their content is swapped when
+    # the shared state changes.
+    stats_box = ft.Container(content=build_stats())
+    levels_box = ft.Container(content=build_levels_card())
+    latest_box = ft.Container(content=_latest_card(report_vm.latest_report))
+
+    def refresh_counts():
+        """Redraw the live parts of Home after the shared state changed."""
+        # The shared state also notifies on logout; nothing to draw then.
+        if not auth_vm.is_logged_in:
+            return
+        stats_box.content = build_stats()
+        levels_box.content = build_levels_card()
+        latest_box.content = _latest_card(report_vm.latest_report)
+        stats_box.update()
+        levels_box.update()
+        latest_box.update()
 
     buttons = ft.Row(
         controls=[
@@ -386,15 +419,10 @@ def build_dashboard_view(
         ),
     )
 
-    levels_card = _card(
-        ft.Column(
-            controls=[
-                ft.Text("Reports by level", font_family=DISPLAY_FONT, size=20),
-                _levels_visual(level_counts),
-            ],
-            spacing=6,
-        )
-    )
+    # Redraw the counts, chart and latest report whenever the shared report
+    # state changes. The app drops this subscription before it redraws.
+    if live:
+        live.bind(report_vm, refresh_counts)
 
     # No gradient of its own: the shared sky background (with clouds and
     # bubbles) shows through behind the glass cards.
@@ -410,11 +438,11 @@ def build_dashboard_view(
                     size=17,
                 ),
                 alert_card,
-                stats,
+                stats_box,
                 buttons,
-                levels_card,
+                levels_box,
                 ft.Text("Recent reports", font_family=DISPLAY_FONT, size=20),
-                _latest_card(report_vm.latest_report),
+                latest_box,
                 view_reports_button,
             ],
             spacing=16,

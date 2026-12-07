@@ -89,8 +89,13 @@ def build_reports_view(
     report_vm,
     on_back=None,
     default_municipality=None,
+    live=None,
 ) -> ft.Control:
-    """Build the community flood reports screen."""
+    """Build the community flood reports screen.
+
+    When live is given, the report list subscribes to the report ViewModel
+    and redraws itself whenever the shared state changes.
+    """
 
     # ---------------------------------------------------------
     # USER INFORMATION
@@ -709,6 +714,10 @@ def build_reports_view(
     # ---------------------------------------------------------
 
     def refresh_reports():
+        # The shared state also notifies on logout; nothing to draw then.
+        if not report_vm._auth.is_logged_in:
+            return
+
         reports = report_vm.reports
 
         report_list.controls.clear()
@@ -856,7 +865,7 @@ def build_reports_view(
     )
 
     # ---------------------------------------------------------
-    # REPORT LIST HEADER
+    # REPORT LIST HEADER (no manual refresh button: the list is live)
     # ---------------------------------------------------------
 
     list_header = ft.Row(
@@ -864,11 +873,6 @@ def build_reports_view(
             ft.Container(
                 content=_heading("Reported Incidents"),
                 expand=True,
-            ),
-            ft.IconButton(
-                icon=ft.Icons.REFRESH,
-                tooltip="Refresh reports",
-                on_click=lambda e: refresh_reports(),
             ),
         ],
     )
@@ -878,6 +882,11 @@ def build_reports_view(
     # ---------------------------------------------------------
 
     refresh_reports()
+
+    # Redraw the list whenever the shared report state changes. The app drops
+    # this subscription before it redraws the page.
+    if live:
+        live.bind(report_vm, refresh_reports)
 
     # ---------------------------------------------------------
     # FINAL SCREEN

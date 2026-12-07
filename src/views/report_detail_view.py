@@ -1,8 +1,8 @@
-"""Report detail for staff: report info, photo, review history, actions."""
+"""Report detail for staff: report info, review history, actions."""
 
 import flet as ft
 
-from theme import DISPLAY_FONT, SERIF_FONT, text_color, tile_color
+from theme import DISPLAY_FONT, SERIF_FONT, text_color
 from views.staff_ui import (
     ACTION_LABEL,
     action_buttons,
@@ -37,27 +37,6 @@ def build_report_detail_view(
     municipality = row_get(report, "municipality")
     submitted_at = local_time(
         row_get(report, "created_at") or report["observed_at"]
-    )
-
-    photo = (
-        ft.Image(
-            src=report["photo_path"],
-            border_radius=16,
-            fit=ft.BoxFit.COVER,
-            height=160,
-        )
-        if row_get(report, "photo_path")
-        else ft.Container(
-            content=ft.Text(
-                "[ No photo attached ]",
-                font_family=SERIF_FONT,
-                color=text_color(),
-            ),
-            bgcolor=tile_color(),
-            border_radius=16,
-            height=140,
-            alignment=ft.Alignment(0, 0),
-        )
     )
 
     info = card(
@@ -102,7 +81,6 @@ def build_report_detail_view(
                     color=text_color(),
                 ),
                 ft.Row([level_chip(report["water_level"])]),
-                photo,
             ],
             spacing=8,
         ),
