@@ -6,3 +6,4 @@ flet-map==0.86.5
 pytest==9.2.0
 pytest-cov==7.1.0
 ruff==0.17.6
+pyinstaller==6.22.3
