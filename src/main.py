@@ -364,7 +364,9 @@ def main(page: ft.Page):
             return build_maps_view(page, report_vm)
 
         if title == "Reports":
-            return build_reports_view(page, report_vm, go_home)
+            return build_reports_view(
+                page, report_vm, go_home, settings_vm.default_municipality()
+            )
 
         if title == "Profile":
             if state["about"]:
