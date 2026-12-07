@@ -18,6 +18,9 @@ testpaths = ["tests"]
 [tool.flet.app]
 path = "src"
 
+[tool.flet]
+company = "Team Bug Busters"
+
 [dependency-groups]
 dev = [
     "pytest==9.2.0",
