@@ -1,4 +1,3 @@
-
 """Shared state and rules for flood reports. No Flet imports here."""
 
 import logging
@@ -170,10 +169,6 @@ class ReportViewModel(Observable):
     ) -> dict:
         """Save a new report. Returns {field: message}; empty means success."""
 
-        user = self._auth.current_user
-        if user is None:
-            return {"_form": LOGIN_MESSAGE}
-        
         user = self._auth.current_user
         if user is None:
             return {"_form": LOGIN_MESSAGE}
@@ -368,3 +363,7 @@ class ReportViewModel(Observable):
     @property
     def can_undo(self) -> bool:
         return bool(self._undo_stack)
+
+    def can_undo_report(self, report_id) -> bool:
+        """True when the latest undoable action was on this report."""
+        return bool(self._undo_stack) and self._undo_stack[-1][1] == report_id

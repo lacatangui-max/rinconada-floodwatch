@@ -146,6 +146,21 @@ def build_report_detail_view(
         radius=16,
     )
 
+    def undo_last(e):
+        error = report_vm.undo()
+        page = e.page
+        on_changed()  # redraw the screen with the restored status
+        page.show_dialog(
+            ft.SnackBar(content=ft.Text(error or "Status change undone."))
+        )
+
+    # Offered only when the latest undoable action was on this report.
+    undo_controls = (
+        [pill_button("Undo last change", undo_last)]
+        if report_vm.can_undo_report(report_id)
+        else []
+    )
+
     return ft.Container(
         content=ft.Column(
             [
@@ -157,7 +172,10 @@ def build_report_detail_view(
                 info,
                 history,
                 ft.Row(
-                    action_buttons(report_vm, report_id, on_changed),
+                    [
+                        *action_buttons(report_vm, report_id, on_changed),
+                        *undo_controls,
+                    ],
                     wrap=True,
                     spacing=10,
                 ),
