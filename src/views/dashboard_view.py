@@ -106,6 +106,71 @@ def _level_row(label: str, count: int, biggest: int) -> ft.Control:
         spacing=8,
     )
 
+def _levels_table(level_counts: dict) -> ft.Control:
+    """Fallback and accessible view: a plain table of counts per level."""
+    return ft.DataTable(
+        columns=[
+            ft.DataColumn(ft.Text("Water level")),
+            ft.DataColumn(ft.Text("Reports"), numeric=True),
+        ],
+        rows=[
+            ft.DataRow(
+                cells=[
+                    ft.DataCell(ft.Text(label)),
+                    ft.DataCell(ft.Text(str(level_counts.get(key, 0)))),
+                ]
+            )
+            for key, label in WATER_LEVEL_LABELS.items()
+        ],
+    )
+
+
+def _levels_visual(level_counts: dict) -> ft.Control:
+    """A bar chart of reports per water level (a table if charts fail)."""
+    try:
+        import flet_charts as fch
+
+        biggest = max(level_counts.values(), default=0)
+        groups = []
+        labels = []
+        for i, (key, label) in enumerate(WATER_LEVEL_LABELS.items()):
+            count = level_counts.get(key, 0)
+            groups.append(
+                fch.BarChartGroup(
+                    x=i,
+                    rods=[
+                        fch.BarChartRod(
+                            from_y=0,
+                            to_y=count,
+                            width=28,
+                            color=link_color(),
+                            border_radius=6,
+                            tooltip=f"{label}: {count}",
+                        )
+                    ],
+                )
+            )
+            labels.append(
+                fch.ChartAxisLabel(
+                    value=i,
+                    label=ft.Text(
+                        f"{label}\n{count}",
+                        size=11,
+                        font_family=SERIF_FONT,
+                        color=text_color(),
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                )
+            )
+        return fch.BarChart(
+            groups=groups,
+            bottom_axis=fch.ChartAxis(labels=labels, label_size=48),
+            min_y=0,
+            max_y=max(biggest, 1) * 1.2,
+            height=220,
+        )
+    except (ImportError, AttributeError, TypeError):
+        return _levels_table(level_counts)
 
 def _latest_card(report) -> ft.Control:
     """The most recent report with its full details, or a note when none."""
@@ -207,7 +272,6 @@ def build_dashboard_view(
     )
 
     level_counts = report_vm.count_by_water_level
-    biggest = max(level_counts.values(), default=0)
 
     header = ft.Row(
         controls=[
@@ -326,10 +390,7 @@ def build_dashboard_view(
         ft.Column(
             controls=[
                 ft.Text("Reports by level", font_family=DISPLAY_FONT, size=20),
-                *[
-                    _level_row(label, level_counts.get(key, 0), biggest)
-                    for key, label in WATER_LEVEL_LABELS.items()
-                ],
+                _levels_visual(level_counts),
             ],
             spacing=6,
         )

@@ -23,6 +23,7 @@ from theme import (
 )
 from viewmodels.advisory_viewmodel import AdvisoryViewModel
 from viewmodels.auth_viewmodel import AuthViewModel
+from viewmodels.home_stats_viewmodel import HomeStatsViewModel
 from viewmodels.report_viewmodel import ReportViewModel
 from viewmodels.settings_viewmodel import SettingsViewModel
 from viewmodels.user_admin_viewmodel import UserAdminViewModel
@@ -42,7 +43,7 @@ from views.reports_view import build_reports_view
 from views.review_queue_view import build_review_queue_view
 from views.splash_view import build_splash_view
 from views.staff_home_view import build_staff_home_view
-from views.staff_ui import CLOSED, time_ago
+from views.staff_ui import CLOSED
 from views.users_view import build_users_view
 
 logger = logging.getLogger(__name__)
@@ -100,6 +101,10 @@ def main(page: ft.Page):
     advisory_repo = AdvisoryRepository(conn)
     advisory_vm = AdvisoryViewModel(advisory_repo, auth_vm)
     user_admin_vm = UserAdminViewModel(user_repo, auth_vm)
+
+    home_stats_vm = HomeStatsViewModel(
+        user_repo, report_repo, advisory_repo, closed=CLOSED
+    )
 
     def name_of(user_id) -> str:
         """Display name for a user id (used on report cards and history)."""
@@ -268,38 +273,6 @@ def main(page: ft.Page):
 
         return handler
 
-    def home_stats():
-        """Numbers for the staff and admin Home."""
-        users = {"resident": 0, "staff": 0, "admin": 0}
-        for row in conn.execute(
-            "SELECT role, COUNT(*) AS n FROM users GROUP BY role"
-        ):
-            users[row["role"]] = row["n"]
-
-        rows = report_repo.search()
-        pending = [r for r in rows if r["status"] not in CLOSED]
-        stats = {
-            "pending": len(pending),
-            "community": len(pending),
-            "verified": sum(1 for r in rows if r["status"] == "verified"),
-            "advisories": advisory_repo.count_live(),
-            "reports": len(rows),
-            "users": users,
-        }
-
-        oldest = None
-        if pending:
-            r = min(pending, key=lambda x: x["observed_at"])
-            oldest = {
-                "id": r["id"],
-                "name": name_of(r["user_id"]),
-                "municipality": r["municipality"],
-                "description": r["description"],
-                "level": r["water_level"],
-                "age": time_ago(r["observed_at"]),
-            }
-        return stats, oldest
-
     # 8. Main tab content
     def tab_content(index):
         user = auth_vm.current_user
@@ -343,7 +316,7 @@ def main(page: ft.Page):
                         lambda e: open_queue(),
                         render_app,
                     )
-                stats, oldest = home_stats()
+                stats, oldest = home_stats_vm.summary()
                 return build_staff_home_view(
                     user,
                     stats,
