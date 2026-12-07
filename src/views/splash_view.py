@@ -20,7 +20,14 @@ from views.components import build_welcome_logo
 WHITE = ft.Colors.WHITE
 DRIFT_SECONDS = 3.2  # how long each cloud, drop and wave movement takes
 BUTTON_LIFT = 170  # how far the button sits above the bottom edge (just above the waves)
-LOGO_TOP_GAP = 150  # space kept free at the top so the logo never touches the clouds
+
+
+def logo_size_for(width: float | None) -> int:
+    """Largest logo size (in steps of 4) whose 'Rinconada' fits the window width."""
+    if not width:
+        return 78
+    fit = int((width - 50) / 7.4) // 4 * 4
+    return max(32, min(78, fit))
 
 
 def _icon(icon, size: int, color: str, opacity: float = 1.0) -> ft.Icon:
@@ -140,9 +147,8 @@ def build_splash_view(
         on_start()
 
     narrow = bool(page_width) and page_width < 520
-    logo_size = 52 if narrow else 78
+    logo_size = logo_size_for(page_width)
     button_text = 22 if narrow else 28
-    top_gap = 110 if narrow else LOGO_TOP_GAP
 
     # ----- moving pieces -----
     cloud_a = _drifter(_icon(ft.Icons.CLOUD, 150, WHITE, 0.9), DRIFT_SECONDS * 2)
@@ -184,7 +190,9 @@ def build_splash_view(
             bgcolor=SPLASH_BTN,
             color=WHITE,
             shape=ft.RoundedRectangleBorder(radius=36),
-            padding=ft.Padding.symmetric(horizontal=80, vertical=22),
+            padding=ft.Padding.symmetric(
+                horizontal=36 if narrow else 80, vertical=18 if narrow else 22
+            ),
             text_style=ft.TextStyle(font_family=LOGO_FONT, size=button_text),
             elevation=10,
             shadow_color=ft.Colors.with_opacity(0.55, SPLASH_BTN),
@@ -208,16 +216,18 @@ def build_splash_view(
         (wave_front, ft.Offset(0, 0), ft.Offset(0, 0.1)),
     ]
 
-    # ----- logo in the middle, button down by the waves -----
+    # ----- logo in the middle of the screen, button down by the waves -----
+    logo = ft.Container(
+        content=build_welcome_logo(logo_size, SPLASH_NAVY),
+        padding=ft.Padding.symmetric(horizontal=20),
+    )
+    space_above, space_below = (3, 1) if narrow else (1, 1)
+
     content = ft.Column(
         [
-            # the logo is centred in the space between the clouds and the button
-            ft.Container(
-                content=build_welcome_logo(logo_size, SPLASH_NAVY),
-                expand=True,
-                alignment=ft.Alignment(0, 0),
-                padding=ft.Padding(left=20, top=top_gap, right=20, bottom=20),
-            ),
+            ft.Container(expand=space_above),
+            logo,
+            ft.Container(expand=space_below),
             ft.Container(
                 content=button_pulse,
                 padding=ft.Padding(left=0, top=0, right=0, bottom=BUTTON_LIFT),

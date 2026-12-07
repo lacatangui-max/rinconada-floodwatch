@@ -230,3 +230,5 @@ __marimo__/
 .vscode/
 .idea/
 .DS_Store
+# Packaged release builds
+/release-build/
