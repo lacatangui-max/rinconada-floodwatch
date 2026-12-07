@@ -10,7 +10,7 @@ from views.components import build_header_logo
 
 
 def build_profile_view(
-    page: ft.Page, auth_vm, on_about, on_logout, on_theme_change=None
+    page: ft.Page, auth_vm, settings_vm, on_about, on_logout, on_theme_change=None
 ) -> ft.Control:
     """Build the Profile screen (matches the official design).
 
@@ -77,18 +77,19 @@ def build_profile_view(
 
     # ---------- preferences ----------
     def toggle_dark_mode(e):
-        page.theme_mode = ft.ThemeMode.DARK if e.control.value else ft.ThemeMode.LIGHT
+        enabled = bool(e.control.value)
+        settings_vm.set_dark_mode(enabled)
+        page.theme_mode = ft.ThemeMode.DARK if enabled else ft.ThemeMode.LIGHT
         if on_theme_change:
             on_theme_change()  # redraws the whole app in the new theme
         else:
             page.update()
 
     def on_default_municipality_change(e):
-        # TODO: save e.control.value if you want it remembered between sessions.
-        pass
+        settings_vm.set_default_municipality(e.control.value)
 
     municipality_names = list(MUNICIPALITIES)
-    default_value = get_field("default_municipality") or get_field("municipality")
+    default_value = settings_vm.default_municipality() or get_field("municipality")
 
     preferences_card = card(
         "PREFERENCES",
