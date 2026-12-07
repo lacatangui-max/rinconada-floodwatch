@@ -57,3 +57,19 @@ def test_logout_clears_undo_history(
     report_vm.change_status(rid, report_vm.allowed_next_statuses(rid)[0])
     auth_vm.logout()
     assert report_vm.can_undo_report(rid) is False
+
+
+def test_status_change_and_undo_notify_subscribers(
+    report_vm, report_repo, user_id, staff_login
+):
+    rid = new_report(report_repo, user_id)
+    calls = []
+    report_vm.subscribe(lambda: calls.append("hit"))
+    target = report_vm.allowed_next_statuses(rid)[0]
+
+    report_vm.change_status(rid, target)
+    after_change = len(calls)
+    assert after_change >= 1
+
+    report_vm.undo()
+    assert len(calls) > after_change
