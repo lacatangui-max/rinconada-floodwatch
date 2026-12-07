@@ -93,3 +93,12 @@ class UserRepository:
             (username, full_name, municipality, barangay, user_id),
         )
         self._conn.commit()
+
+    def count_by_role(self) -> dict:
+        """Return how many users each role has."""
+        counts = {"resident": 0, "staff": 0, "admin": 0}
+        for row in self._conn.execute(
+            "SELECT role, COUNT(*) AS n FROM users GROUP BY role"
+        ):
+            counts[row["role"]] = row["n"]
+        return counts
