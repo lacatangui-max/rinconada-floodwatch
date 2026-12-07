@@ -1,3 +1,4 @@
+
 """Profile view: account info, preferences, About, Change Password and Log out."""
 
 import flet as ft
@@ -12,7 +13,7 @@ from views.components import build_header_logo
 def build_profile_view(
     page: ft.Page, auth_vm, settings_vm, on_about, on_logout, on_theme_change=None
 ) -> ft.Control:
-    """Build the Profile screen (matches the official design).
+    """Build the Profile screen.
 
     on_about opens the About screen; on_logout signs the user out;
     on_theme_change redraws the whole app after dark mode is toggled.
@@ -51,10 +52,14 @@ def build_profile_view(
             shadow=glass_shadow(),
         )
 
-    # ---------- header (same logo as Home and Reports) ----------
+    # ---------- responsive content width ----------
+    screen_width = page.width or 420
+    content_width = max(0, min(420, screen_width - 32))
+
+    # ---------- header ----------
     header = build_header_logo()
 
-    # ---------- name + role (no picture, no username) ----------
+    # ---------- name + role ----------
     name_block = ft.Column(
         [
             ft.Text(
@@ -80,8 +85,9 @@ def build_profile_view(
         enabled = bool(e.control.value)
         settings_vm.set_dark_mode(enabled)
         page.theme_mode = ft.ThemeMode.DARK if enabled else ft.ThemeMode.LIGHT
+
         if on_theme_change:
-            on_theme_change()  # redraws the whole app in the new theme
+            on_theme_change()
         else:
             page.update()
 
@@ -103,17 +109,29 @@ def build_profile_view(
             ),
             *(
                 [
-                    ft.Text("DEFAULT MUNICIPALITY", size=13, weight=ft.FontWeight.BOLD),
+                    ft.Text(
+                        "DEFAULT MUNICIPALITY",
+                        size=13,
+                        weight=ft.FontWeight.BOLD,
+                    ),
                     ft.Dropdown(
-                        options=[ft.DropdownOption(key=m, text=m) for m in municipality_names],
-                        value=default_value if default_value in municipality_names else None,
+                        options=[
+                            ft.DropdownOption(key=m, text=m)
+                            for m in municipality_names
+                        ],
+                        value=(
+                            default_value
+                            if default_value in municipality_names
+                            else None
+                        ),
                         filled=True,
                         border_radius=10,
                         border_color=ft.Colors.TRANSPARENT,
                         on_select=on_default_municipality_change,
                     ),
                 ]
-                if str(get_field("role", "resident")).strip().lower() == "resident"
+                if str(get_field("role", "resident")).strip().lower()
+                == "resident"
                 else []
             ),
         ],
@@ -125,19 +143,32 @@ def build_profile_view(
         [
             ft.Text(f"{APP_NAME} - Version {APP_VERSION}"),
             ft.Text("Team Bug Busters"),
-            ft.OutlinedButton("About", icon=ft.Icons.INFO_OUTLINE, on_click=on_about),
+            ft.OutlinedButton(
+                "About",
+                icon=ft.Icons.INFO_OUTLINE,
+                on_click=on_about,
+            ),
         ],
     )
 
-    # ---------- change password (collapsible) ----------
+    # ---------- change password ----------
     current_password = ft.TextField(
-        label="Current Password", password=True, can_reveal_password=True, border_radius=10
+        label="Current Password",
+        password=True,
+        can_reveal_password=True,
+        border_radius=10,
     )
     new_password = ft.TextField(
-        label="New Password", password=True, can_reveal_password=True, border_radius=10
+        label="New Password",
+        password=True,
+        can_reveal_password=True,
+        border_radius=10,
     )
     confirm_password = ft.TextField(
-        label="Confirm New Password", password=True, can_reveal_password=True, border_radius=10
+        label="Confirm New Password",
+        password=True,
+        can_reveal_password=True,
+        border_radius=10,
     )
     password_message = ft.Text("")
 
@@ -147,6 +178,7 @@ def build_profile_view(
             new_password.value,
             confirm_password.value,
         )
+
         if result is not None:
             password_message.value = result
             password_message.color = ft.Colors.ERROR
@@ -156,6 +188,7 @@ def build_profile_view(
             current_password.value = ""
             new_password.value = ""
             confirm_password.value = ""
+
         page.update()
 
     password_card = card(
@@ -167,7 +200,9 @@ def build_profile_view(
                     ft.Container(
                         content=ft.Column(
                             [
-                                ft.Text("Your new password must contain at least 8 characters."),
+                                ft.Text(
+                                    "Your new password must contain at least 8 characters."
+                                ),
                                 current_password,
                                 new_password,
                                 confirm_password,
@@ -180,26 +215,45 @@ def build_profile_view(
                             ],
                             spacing=10,
                         ),
-                        padding=ft.Padding(left=0, top=0, right=0, bottom=10),
+                        padding=ft.Padding(
+                            left=0,
+                            top=0,
+                            right=0,
+                            bottom=10,
+                        ),
                     )
                 ],
             )
         ],
     )
 
-    logout_button = ft.FilledButton("Log out", icon=ft.Icons.LOGOUT, on_click=on_logout)
+    logout_button = ft.FilledButton(
+        "Log out",
+        icon=ft.Icons.LOGOUT,
+        on_click=on_logout,
+    )
 
-    # ---------- page layout (uses the app background) ----------
+    # ---------- page layout ----------
     content = ft.Column(
-        [header, name_block, account_card, preferences_card,
-         about_card, password_card, logout_button],
+        [
+            header,
+            name_block,
+            account_card,
+            preferences_card,
+            about_card,
+            password_card,
+            logout_button,
+        ],
         spacing=20,
         scroll=ft.ScrollMode.AUTO,
-        width=420,
+        width=content_width,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
     return ft.Container(
-        content=ft.Row([content], alignment=ft.MainAxisAlignment.CENTER),
+        content=ft.Row(
+            [content],
+            alignment=ft.MainAxisAlignment.CENTER,
+        ),
         expand=True,
     )

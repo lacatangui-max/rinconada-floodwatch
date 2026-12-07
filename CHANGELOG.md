@@ -1,4 +1,3 @@
-
 # Changelog
 
 All notable changes to Rinconada FloodWatch are documented in this file.
@@ -8,28 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - [YYYY-MM-DD: the day you tag]
+
+### Added
+- SQLite schema with users, reports, review actions, advisories and settings
+  tables, and repositories for each.
+- ViewModels for authentication, reports, advisories, user administration,
+  preferences and home statistics, with validation and the report status
+  workflow.
+- Login, Register, Home dashboard, Maps, Reports, Advisories, Hotlines,
+  Profile, Change Password, Users, Review queue, Report detail and About
+  screens, with a bar chart of reports by water level.
+- First-run screen that creates the administrator account on a fresh install.
+- Dark mode and default municipality saved per user and applied at sign-in.
+- Undo for report deletion and status changes, also available on the staff
+  report detail screen.
+- Staff review workflow, official advisories by municipality, and staff and
+  admin Home screens.
+- Logging to a file in the user data folder.
+- [N] automated pytest tests, Ruff linting and a GitHub Actions workflow.
+
 ### Changed
-- Updated GitHub Actions to run Ruff checks across the entire project.
-- Corrected README coverage figures to reflect actual test results.
+- Home statistics moved out of `main.py` into a ViewModel and repository.
+- Dashboard and Profile moved from `main.py` into separate view files.
+- GitHub Actions runs Ruff across the whole project.
+- README rewritten with install, setup, architecture, privacy and team
+  sections; coverage figures corrected to measured results.
 
 ### Fixed
 - Improved database error logging.
-- Moved application logs to the user data folder.
-- Replaced temporary database debug print statements with structured logging.
-- Added database connection cleanup when the application disconnects.
+- Application logs now go to the user data folder instead of the console.
+- Database connection is closed when the app disconnects.
+- Reports form fields no longer overflow on narrow screens.
 
-## [1.0.0] - 2026-12-03
+### Removed
+- `promote_admin.py`, which pointed at a developer's local folder; the
+  first-run screen replaces it.
 
-### Added
-- SQLite database schema and user, report, and advisory repositories.
-- ViewModels for authentication, reports, advisories, user administration,
-  validation, and status workflow with undo.
-- Login, Register, Home dashboard, Maps, Reports, Advisories,
-  Profile, Change Password, and About screens.
-- Staff review workflow and official advisories by municipality.
-- Logging setup and shared application constants.
-- 151 automated pytest tests.
-- Ruff linting and GitHub Actions CI workflow.
-
-### Changed
-- Dashboard and Profile moved from `main.py` into separate view files.
+[Unreleased]: https://github.com/lacatangui-max/rinconada-floodwatch/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/lacatangui-max/rinconada-floodwatch/releases/tag/v1.0.0

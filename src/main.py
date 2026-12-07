@@ -41,7 +41,7 @@ from views.register_view import build_register_view
 from views.report_detail_view import build_report_detail_view
 from views.reports_view import build_reports_view
 from views.review_queue_view import build_review_queue_view
-from views.splash_view import build_splash_view
+from views.splash_view import build_splash_view, logo_size_for
 from views.staff_home_view import build_staff_home_view
 from views.staff_ui import CLOSED
 from views.users_view import build_users_view
@@ -133,6 +133,8 @@ def main(page: ft.Page):
         "post_advisory": False,  # staff and admin Post advisory form
         "wide": None,  # layout last drawn: True = rail, False = bottom bar
         "in_app": False,  # True only while the main tabs are on screen
+        "on_splash": False,  # True while the splash screen is showing
+        "splash_size": None,  # logo size last drawn on the splash
     }
 
     # 4. Registration screen
@@ -481,6 +483,7 @@ def main(page: ft.Page):
 
     def start_flow(e=None):
         """After the splash: first-run admin setup, or the normal login."""
+        state["on_splash"] = False
         if auth_vm.needs_first_admin():
             show_first_admin()
         else:
@@ -489,6 +492,8 @@ def main(page: ft.Page):
     # 13. Splash screen (shown once, when the app starts)
     def show_splash():
         state["in_app"] = False
+        state["on_splash"] = True
+        state["splash_size"] = logo_size_for(page.width)
         page.navigation_bar = None
         page.clean()
         page.add(build_splash_view(on_start=start_flow, page_width=page.width))
@@ -512,6 +517,12 @@ def main(page: ft.Page):
 
     # 15. Handle window resizing
     def on_resize(e):
+        # The splash is rebuilt when the window width changes enough to need
+        # a different logo size, so the logo and button always fit.
+        if state["on_splash"]:
+            if logo_size_for(page.width) != state["splash_size"]:
+                show_splash()
+            return
         # Redraw only while the main tabs are showing, and only when the
         # layout changes, so greeting, login and half-filled forms stay put.
         if state["in_app"] and is_wide() != state["wide"]:
