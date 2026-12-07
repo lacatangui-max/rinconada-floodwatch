@@ -2,7 +2,7 @@ flet==0.86.5
 flet-desktop==0.86.5
 flet-cli==0.86.5
 flet-charts==0.86.5
-pytest
-pytest-cov
-ruff
 flet-map==0.86.5
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.6
