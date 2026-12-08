@@ -1,0 +1,8 @@
+﻿Layer check: 42 files in layers ['data', 'services', 'viewmodels', 'views']
+  views may import: ['viewmodels']
+  viewmodels may import: ['data', 'services']
+  data may import: nothing from other layers
+  services may import: nothing from other layers
+
+FAIL: 1 violation(s)
+  views/hotlines_view.py:5  views -> data  (import data.hotlines)

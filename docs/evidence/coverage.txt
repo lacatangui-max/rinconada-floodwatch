@@ -1,0 +1,17 @@
+﻿Name                                     Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------------------
+src\viewmodels\__init__.py                   0      0      0      0   100%
+src\viewmodels\advisory_viewmodel.py        91      1     22      1    98%   47
+src\viewmodels\auth_viewmodel.py           127      1     40      1    99%   185
+src\viewmodels\formatting.py                19      1      8      1    93%   25
+src\viewmodels\geo.py                       10      0      2      0   100%
+src\viewmodels\home_stats_viewmodel.py      21      1      4      1    92%   18
+src\viewmodels\observable.py                28      0      6      1    97%   19->exit
+src\viewmodels\report_viewmodel.py         178      7     48      7    94%   55, 66, 69, 95, 102, 121, 148->147, 177
+src\viewmodels\security.py                  11      0      0      0   100%
+src\viewmodels\settings_viewmodel.py        54     12     10      0    81%   35-37, 46-48, 58-60, 70-72
+src\viewmodels\user_admin_viewmodel.py      61      0     18      0   100%
+src\viewmodels\validation.py                68      4     32      4    92%   85, 88, 98, 135
+src\viewmodels\workflow.py                   6      0      0      0   100%
+------------------------------------------------------------------------------------
+TOTAL                                      674     27    190     16    95%
