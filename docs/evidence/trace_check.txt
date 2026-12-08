@@ -1,0 +1,6 @@
+﻿Traceability check
+  Requirements: 69 (1 deferred)
+  Test cases:   123
+  Requirements with at least one test: 68
+
+PASS: every requirement traces to need, design, code, and test
