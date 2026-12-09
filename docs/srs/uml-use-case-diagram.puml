@@ -1,0 +1,90 @@
+﻿@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+
+actor "Authenticated User" as User
+actor Resident
+actor Staff
+actor Administrator
+
+Resident --|> User
+Staff --|> User
+Administrator --|> Staff
+
+rectangle "Rinconada FloodWatch" {
+
+    package "Account and Personal Features" {
+        usecase "Register Account" as UC1
+        usecase "Log In" as UC2
+        usecase "Log Out" as UC3
+        usecase "Manage Profile" as UC4
+        usecase "Change Password" as UC5
+        usecase "Manage Personal Settings" as UC6
+    }
+
+    package "Flood Reporting and Information" {
+        usecase "View Flood Map" as UC7
+        usecase "View Reports" as UC8
+        usecase "Submit Flood Report" as UC9
+        usecase "Edit Flood Report" as UC10
+        usecase "Delete Flood Report" as UC11
+        usecase "View Advisories" as UC12
+        usecase "View Emergency Hotlines" as UC13
+    }
+
+    package "Staff Operations" {
+        usecase "Review Flood Reports" as UC14
+        usecase "Update Report Status" as UC15
+        usecase "View Report History" as UC16
+        usecase "Post Advisories" as UC17
+        usecase "Edit Advisories" as UC18
+        usecase "Activate / Deactivate Advisories" as UC19
+    }
+
+    package "Administration" {
+        usecase "Manage User Accounts" as UC20
+        usecase "Change User Roles" as UC21
+        usecase "Activate / Deactivate Users" as UC22
+    }
+}
+
+Resident -- UC1
+
+User -- UC2
+User -- UC3
+User -- UC4
+User -- UC5
+User -- UC6
+User -- UC7
+User -- UC8
+User -- UC12
+User -- UC13
+
+Resident -- UC9
+User -- UC10
+User -- UC11
+
+Staff -- UC14
+Staff -- UC15
+Staff -- UC16
+Staff -- UC17
+Staff -- UC18
+Staff -- UC19
+
+Administrator -- UC20
+Administrator -- UC21
+Administrator -- UC22
+
+note right of UC10
+  Residents may edit their own reports.
+  Staff and administrators may edit reports.
+end note
+
+note right of UC11
+  Residents may delete their own reports.
+  Staff and administrators may delete reports.
+end note
+
+@enduml

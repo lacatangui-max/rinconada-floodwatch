@@ -1,0 +1,143 @@
+﻿classDiagram
+direction TB
+
+namespace Shared {
+    class Observable {
+        +subscribe(callback)
+        +notify()
+    }
+    class LiveBindings {
+        +bind(observable, callback)
+        +clear()
+    }
+}
+
+namespace ViewModels {
+    class AuthViewModel {
+        +register()
+        +login()
+        +logout()
+        +change_password()
+        +update_profile()
+        +create_first_admin()
+    }
+
+    class ReportViewModel {
+        +submit_report()
+        +edit_report()
+        +delete_report()
+        +change_status()
+        +undo()
+        +set_filter()
+        +clear_filters()
+    }
+
+    class AdvisoryViewModel {
+        +post()
+        +edit()
+        +set_active()
+        +latest_for()
+        +advisories_for()
+    }
+
+    class UserAdminViewModel {
+        +set_role()
+        +set_active()
+    }
+
+    class SettingsViewModel {
+        +dark_mode()
+        +set_dark_mode()
+        +default_municipality()
+        +set_default_municipality()
+    }
+
+    class HomeStatsViewModel {
+        +summary()
+    }
+}
+
+namespace Repositories {
+    class UserRepository {
+        +add()
+        +get()
+        +get_by_username()
+        +list_all()
+        +set_role()
+        +set_active()
+        +update_password()
+        +update_profile()
+    }
+
+    class ReportRepository {
+        +add()
+        +get()
+        +search()
+        +update()
+        +update_status()
+        +set_deleted()
+        +add_action()
+        +list_actions()
+    }
+
+    class AdvisoryRepository {
+        +add()
+        +get()
+        +list_all()
+        +list_active_for()
+        +update()
+        +activate()
+        +deactivate()
+        +count_live()
+    }
+
+    class SettingsRepository {
+        +get()
+        +set()
+    }
+}
+
+namespace UtilityModules {
+    class Validation {
+        <<utility module>>
+    }
+    class Security {
+        <<utility module>>
+    }
+    class Geo {
+        <<utility module>>
+    }
+    class Workflow {
+        <<utility module>>
+    }
+    class Formatting {
+        <<utility module>>
+    }
+}
+
+Observable <|-- AuthViewModel
+Observable <|-- ReportViewModel
+Observable <|-- AdvisoryViewModel
+Observable <|-- UserAdminViewModel
+
+AuthViewModel --> UserRepository : uses
+ReportViewModel --> ReportRepository : uses
+ReportViewModel --> AuthViewModel : checks user
+AdvisoryViewModel --> AdvisoryRepository : uses
+AdvisoryViewModel --> AuthViewModel : checks user
+UserAdminViewModel --> UserRepository : uses
+UserAdminViewModel --> AuthViewModel : checks role
+SettingsViewModel --> SettingsRepository : uses
+SettingsViewModel --> AuthViewModel : reads user
+HomeStatsViewModel --> UserRepository : uses
+HomeStatsViewModel --> ReportRepository : uses
+HomeStatsViewModel --> AdvisoryRepository : uses
+
+ReportViewModel ..> Validation : validates reports
+AuthViewModel ..> Validation : validates input
+AuthViewModel ..> Security : password hashing
+ReportViewModel ..> Geo : resolves coordinates
+ReportViewModel ..> Workflow : status rules
+HomeStatsViewModel ..> Formatting : formats elapsed time
+
+LiveBindings ..> Observable : subscribes to changes

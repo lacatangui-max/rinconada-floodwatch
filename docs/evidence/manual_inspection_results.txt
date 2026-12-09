@@ -1,0 +1,73 @@
+﻿RINCONADA FLOODWATCH
+MANUAL AND INSPECTION TEST RESULTS
+Generated: 2026-12-09 13:41:28
+
+
+id      method        result
+--      ------        ------
+TC-M-01 Test (manual) N/A   
+TC-M-02 Inspection    Pass  
+TC-M-03 Test (manual) Pass  
+TC-M-04 Test (manual) Pass  
+TC-M-05 Test (manual) Pass  
+TC-M-06 Test (manual) Pass  
+TC-M-07 Inspection    Pass  
+TC-M-08 Inspection    Pass  
+TC-M-09 Inspection    Pass  
+
+
+
+ID: TC-M-01
+Requirement: REQ-F-007
+Method: Test (manual)
+Result: N/A
+Test: The report form has no manual latitude field; coordinates are automatically assigned from the selected municipality and barangay, so latitude 91 cannot be entered through the UI.
+
+ID: TC-M-02
+Requirement: REQ-F-008
+Method: Inspection
+Result: Pass
+Test: Read validate_report() in validation.py.
+
+ID: TC-M-03
+Requirement: REQ-F-009
+Method: Test (manual)
+Result: Pass
+Test: As a resident, select a municipality but leave Barangay unselected. Complete the other required fields and click REPORT NOW. Verify that submission is rejected and the Barangay field displays 'Please choose a barangay.'
+
+ID: TC-M-04
+Requirement: REQ-F-022
+Method: Test (manual)
+Result: Pass
+Test: As a staff member, select the Pending filter while Submitted, Under Review, and Verified reports are available. Verify that only Submitted and Under Review reports appear and Verified reports are excluded.
+
+ID: TC-M-05
+Requirement: REQ-F-025
+Method: Test (manual)
+Result: Pass
+Test: Enter exactly 'ab' in the Phone Number / Email field, complete the other required fields, accept the Terms and Conditions, and submit. Verify that registration is rejected and the message states that the username must be at least 3 characters.
+
+ID: TC-M-06
+Requirement: REQ-F-028
+Method: Test (manual)
+Result: Pass
+Test: Leave the Full Name field blank while completing the other required registration fields and accepting the Terms and Conditions. Submit the form. Verify that registration is rejected and the message identifies Full Name as missing.
+
+ID: TC-M-07
+Requirement: REQ-SEC-002
+Method: Inspection
+Result: Pass
+Test: Read hash_password() in security.py.
+
+ID: TC-M-08
+Requirement: REQ-SEC-003
+Method: Inspection
+Result: Pass
+Test: Read verify_password() in security.py.
+
+ID: TC-M-09
+Requirement: REQ-SEC-008
+Method: Inspection
+Result: Pass
+Test: Read submit_report() in report_viewmodel.py; check that staff have no submit button.
+

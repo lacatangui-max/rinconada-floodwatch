@@ -1,2 +1,21 @@
-The final check\_layers.py run (tag v1.0.x, docs/evidence/check\_layers.txt) checked 42 files and reported one violation: views/hotlines\_view.py imports data.hotlines directly, bypassing the viewmodel layer. All other files follow the rule that views depend only on viewmodels, viewmodels only on data and services, and data and services on no other layer. The Hotlines screen displays a static list of emergency contacts with no business logic, so the deviation carries low risk. The team accepted it because code was frozen on December 8, and recorded the fix, adding a HotlinesViewModel, as technical debt for the next release (self-review issue #29).
+﻿# Architecture Layer Deviation
 
+The `tools/check_layers.py` run recorded for the planned `v1.0.2` documentation release checked 42 files and reported one violation:
+
+- `src/views/hotlines_view.py` imports `data.hotlines` directly, bypassing the ViewModel layer.
+
+All other files follow the intended dependency rules:
+
+- Views depend only on ViewModels.
+- ViewModels may depend on data and services.
+- Data and services do not depend on other application layers.
+
+The Hotlines screen displays a static list of emergency contacts and contains no business logic. The team accepted this as a low-risk deviation because the source code was frozen on December 8, 2026.
+
+**Disposition:** Deferred technical debt.
+
+**Planned correction:** Introduce a `HotlinesViewModel` and route hotline data access through it in a future release.
+
+**Tracking issue:** Self-review issue #29.
+
+**Evidence:** `docs/evidence/check_layers.txt`.
