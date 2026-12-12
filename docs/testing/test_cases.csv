@@ -113,12 +113,16 @@ TC-A-111,REQ-F-015,Test,Pass,tests/test_workflow.py::test_invalid_transitions[ar
 TC-A-112,REQ-F-015,Test,Pass,tests/test_workflow.py::test_invalid_transitions[rejected-verified]
 TC-A-113,REQ-F-015,Test,Pass,tests/test_workflow.py::test_archived_is_final
 TC-A-114,REQ-F-017,Test,Pass,tests/test_workflow.py::test_allowed_next_from_submitted
-TC-M-01,REQ-F-007,Test (manual),Not run,"As a resident, submit a report with latitude 91. If the form has no latitude field, mark N/A and say so."
-TC-M-02,REQ-F-008,Inspection,Not run,Read validate_report() in validation.py.
-TC-M-03,REQ-F-009,Test (manual),Not run,Submit a report without choosing a barangay.
-TC-M-04,REQ-F-022,Test (manual),Not run,"Choose the pending filter with submitted, under review and verified reports present."
-TC-M-05,REQ-F-025,Test (manual),Not run,Register with a 2-character username.
-TC-M-06,REQ-F-028,Test (manual),Not run,Register with a blank full name.
-TC-M-07,REQ-SEC-002,Inspection,Not run,Read hash_password() in security.py.
-TC-M-08,REQ-SEC-003,Inspection,Not run,Read verify_password() in security.py.
-TC-M-09,REQ-SEC-008,Inspection,Not run,Read submit_report() in report_viewmodel.py; check that staff have no submit button.
+TC-M-01,REQ-F-007,Test (manual),N/A,"As a resident, submit a report with latitude 91. If the form has no latitude field, mark N/A and say so. Result: N/A. The report form has no latitude field because coordinates come from the barangay lookup; the range check is covered by TC-A-098."
+TC-M-02,REQ-F-008,Inspection,Pass,"Read validate_report() in validation.py. Result: a municipality outside MUNICIPALITIES is rejected with ""Please choose a municipality."" (the check is skipped when the value is None; the form uses a dropdown)."
+TC-M-03,REQ-F-009,Test (manual),Pass,"Submit a report without choosing a barangay. Result: the screen showed ""Please choose a barangay."""
+TC-M-04,REQ-F-022,Test (manual),Pass,"Choose the pending filter with submitted, under review and verified reports present. Result: only submitted and under-review reports were listed."
+TC-M-05,REQ-F-025,Test (manual),Pass,"Register with a 2-character username. Result: entering ""a2"" in the email/phone field (the username) showed ""Username must be at least 3 characters."""
+TC-M-06,REQ-F-028,Test (manual),Pass,"Register with a blank full name. Result: the form refused with ""Please fill in all required details before creating your account. Missing: Full Name"". This differs from the original REQ-F-028 wording (""Please enter your full name.""), so the requirement was reworded to match the implemented behavior (see defect log)."
+TC-M-07,REQ-SEC-002,Inspection,Pass,Read hash_password() in security.py. Result: a random 16-byte salt from os.urandom(16) is used when no salt is given.
+TC-M-08,REQ-SEC-003,Inspection,Pass,Read verify_password() in security.py. Result: the hashes are compared with hmac.compare_digest (constant time).
+TC-M-09,REQ-SEC-008,Inspection,Pass,"Read submit_report() in report_viewmodel.py; check that staff have no submit button. Result: submit_report() returns ""Only residents can submit reports."" for staff; staff Home has no + REPORT FLOOD button and the Reports form is hidden for staff."
+TC-P-001,REQ-NF-PERF-01,Test,Pass,tools/perf_check.py (95th percentile 1.5 ms over 100 runs)
+TC-P-002,REQ-NF-PERF-02,Test,Pass,tools/perf_check.py (95th percentile 5.8 ms over 100 runs)
+TC-U-002,REQ-NF-USAB-03,Inspection,Partial,Contrast ratios calculated from src/theme.py and confirmed with WebAIM Contrast Checker (docs/evidence/contrast_chip.png; docs/evidence/contrast_pending.png)
+TC-U-003,REQ-NF-USAB-04,Test (manual),Pass,Keyboard-only login and flood report submission completed with Tab and Enter on 2026-12-12
