@@ -1,6 +1,6 @@
 # Rinconada FloodWatch
 
-**Demo video:** [PASTE UNLISTED YOUTUBE LINK HERE]
+**Demo video:** (https://youtu.be/9kKUNwmDU4Y)
 
 A community-based flood reporting and information app for selected areas of
 Rinconada, Camarines Sur, Philippines. Residents submit flood observations,
