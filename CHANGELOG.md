@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-13
+
+### Added
+- CS 3110 manuscript, evidence files, and the tools `check_layers.py`,
+  `trace_check.py`, `perf_check.py` and `pm_toolkit.py`.
+
+### Changed
+- No application code. The application is identical to v1.0.1.
+
 ## [1.0.1] - 2026-12-07
 
 ### Added
@@ -64,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `promote_admin.py`, which pointed at a developer's local folder; the
   first-run screen replaces it.
 
-[Unreleased]: https://github.com/lacatangui-max/rinconada-floodwatch/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/lacatangui-max/rinconada-floodwatch/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/lacatangui-max/rinconada-floodwatch/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/lacatangui-max/rinconada-floodwatch/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/lacatangui-max/rinconada-floodwatch/releases/tag/v1.0.0

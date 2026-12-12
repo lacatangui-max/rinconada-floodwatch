@@ -1,4 +1,9 @@
-from viewmodels.validation import validate_registration, validate_report
+
+from viewmodels.validation import (
+    validate_profile,
+    validate_registration,
+    validate_report,
+)
 
 VALID = {
     "location_name": "Nabua Poblacion",
@@ -55,3 +60,8 @@ def test_registration_short_password():
 def test_registration_duplicate_username():
     errors = validate_registration("juan_test", "longpassword", True)
     assert "username" in errors
+
+
+def test_profile_blank_barangay():
+    errors = validate_profile("Juan Dela Cruz", "Baao", "")
+    assert "barangay" in errors
