@@ -1,0 +1,8 @@
+id,risk,likelihood,impact,response,status
+R-01,Some barangays have no map coordinates and their reports may not appear on the map,3,3,Add and verify missing barangay coordinate entries,Open
+R-02,Two light-mode interface elements do not meet the 4.5:1 contrast target,3,3,Adjust text and background colors and retest contrast,Open
+R-03,The hotlines view imports directly from the data layer and violates the intended architecture,2,2,Introduce a HotlinesViewModel in a future release,Open
+R-04,The map requires an internet connection to load map tiles,4,3,Display a clear map-loading error and document the connectivity requirement,Open
+R-05,Password hashing uses 200000 PBKDF2 iterations below the cited OWASP guidance,3,4,Review and increase the iteration count in a future release after performance testing,Open
+R-06,Photo attachment functionality is deferred and is not available in the current release,3,2,Keep the feature deferred and implement it only in a planned release,Open
+R-07,The application stores its database locally and has no cloud synchronization,2,4,Document local storage limitations and plan a data backup approach,Open
