@@ -1,6 +1,7 @@
 # Rinconada FloodWatch
 
-**Demo video:** (https://youtu.be/9kKUNwmDU4Y)
+**CCCS 106 demo and code walkthrough video:** [Watch on YouTube](https://youtu.be/9kKUNwmDU4Y)
+**CS 3110 SE1 Capstone demo video:** [Watch on YouTube](https://youtu.be/gRkMZUoMq14)
 
 A community-based flood reporting and information app for selected areas of
 Rinconada, Camarines Sur, Philippines. Residents submit flood observations,
@@ -120,6 +121,31 @@ Latest results: **202 tests passing** (1 skipped), coverage of the ViewModel
 and repository modules **93%**, `ruff check .` clean. Tests never open a window
 and use a temporary SQLite database. The coverage report prints in the
 terminal.
+
+## Software Engineering (CS 3110)
+
+- **Manuscript:** [docs/CS3110_BugBusters_Capstone_Manuscript.pdf](docs/CS3110_BugBusters_Capstone_Manuscript.pdf)
+- **CS 3110 video:** [YouTube (Unlisted)](https://youtu.be/gRkMZUoMq14)
+- **Release note:** `v1.0.2` is a documents-only release. The application code is identical to `v1.0.1`.
+- **Self-review issues (milestone M2):** [list of issues](https://github.com/lacatangui-max/rinconada-floodwatch/issues?q=label%3Aself-review)
+
+| Time | Segment | Presenter |
+| --- | --- | --- |
+| 0:00 | Introduction | Antoinitte |
+| 1:00 | Requirements | Antoinitte |
+| 3:30 | Architecture and Design | Lai Pauline |
+| 6:15 | Live Demonstration | Thea Ann, Lai Pauline, Antoinitte |
+| 10:30 | Verification and Project Management | Thea Ann, Lai Pauline |
+| 13:55 | Closing | Lai Pauline, Antoinitte, Thea Ann |
+
+Commands that produce the evidence files (from the repository root, venv active):
+
+```bash
+python -m coverage run --branch -m pytest -q > docs/evidence/pytest.txt
+python -m coverage report -m --include="src/viewmodels/*,src/data/*" > docs/evidence/coverage.txt
+python tools/check_layers.py src > docs/evidence/check_layers.txt
+python tools/trace_check.py docs/testing/requirements.csv docs/testing/test_cases.csv > docs/evidence/trace_check.txt
+```
 
 ## Build the package
 
